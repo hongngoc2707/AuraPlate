@@ -285,6 +285,8 @@ class GoalEvaluationActivity : AppCompatActivity() {
         val foodCalories = meals.sumOf { it.kcal }
         val mealTypes = meals.map { "${it.date}:${it.mealType}" }.distinct().size
         val mealDays = meals.map { it.date }.distinct().size
+        val plan = LinhDataStore.currentCaloriePlan(this)
+        val planTargetStr = LinhDataStore.formatKcalNumber(plan.dailyCalorieTarget)
 
         binding.tvReviewFood.text = if (meals.isEmpty()) {
             "Chưa ghi nhận"
@@ -292,9 +294,10 @@ class GoalEvaluationActivity : AppCompatActivity() {
             "$foodCalories kcal đã nạp"
         }
         binding.tvReviewFoodNote.text = if (meals.isEmpty()) {
-            "Chưa có món ăn nào trong kỳ đã chọn."
+            "Chưa có món ăn trong kỳ · Dự tính: $planTargetStr kcal/ngày."
         } else {
-            "${meals.size} mục thực phẩm · $mealTypes bữa · $mealDays ngày đã ghi."
+            val avgPerDay = if (mealDays > 0) foodCalories / mealDays else foodCalories
+            "${meals.size} mục · $mealTypes bữa · TB ${LinhDataStore.formatKcalNumber(avgPerDay)}/$planTargetStr kcal/ngày."
         }
         binding.tvReviewFoodAdvice.text = when {
             meals.isEmpty() ->
@@ -318,9 +321,10 @@ class GoalEvaluationActivity : AppCompatActivity() {
             "$exerciseMinutes phút · $exerciseCalories kcal"
         }
         binding.tvReviewExerciseNote.text = if (exercises.isEmpty()) {
-            "Chưa có hoạt động nào trong kỳ đã chọn."
+            "Chưa có hoạt động trong kỳ · Mục tiêu vận động: ${plan.dailyBurnTarget} kcal/ngày."
         } else {
-            "${exercises.size} hoạt động trong $exerciseDays ngày · kcal tiêu hao ước tính."
+            val avgBurn = if (exerciseDays > 0) exerciseCalories / exerciseDays else exerciseCalories
+            "${exercises.size} hoạt động ($exerciseDays ngày) · TB $avgBurn/${plan.dailyBurnTarget} kcal/ngày."
         }
         binding.tvReviewExerciseAdvice.text = when {
             exercises.isEmpty() ->

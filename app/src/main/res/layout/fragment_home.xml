@@ -42,11 +42,13 @@
             android:textSize="24sp" />
         <TextView
             android:id="@+id/tvHomeDate"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="2"
             android:text="Hãy xây dựng hành trình sống khỏe"
             android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
       </LinearLayout>
       <ImageView
           android:id="@+id/ivHomeAvatar"
@@ -114,10 +116,11 @@
                   android:textStyle="bold"
                   android:textColor="@color/primary_green" />
               <TextView
+                  android:id="@+id/tvCalorieCircleSubtitle"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
                   android:text="kcal đã nạp"
-                  android:textSize="12sp"
+                  android:textSize="11.5sp"
                   android:textColor="@color/text_secondary" />
             </LinearLayout>
           </FrameLayout>

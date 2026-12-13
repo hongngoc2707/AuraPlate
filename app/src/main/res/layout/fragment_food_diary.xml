@@ -199,6 +199,15 @@
             android:textSize="27sp"
             android:textStyle="bold"
             android:id="@+id/diaryTotalKcal" />
+        <TextView
+            android:id="@+id/tvDiaryCaloriePlan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingExtra="2dp"
+            android:text="Dự tính: 1.800 kcal/ngày · Còn lại: 1.800 kcal"
+            android:textColor="#5B7364"
+            android:textSize="12.5sp" />
         <Space
             android:layout_width="match_parent"
             android:layout_height="8dp" />

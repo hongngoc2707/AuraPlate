@@ -19,7 +19,7 @@ import java.util.Locale
 
 /**
  * Màn hình 07: Nhật ký ăn uống.
- * Có thể chạm vào dòng ngày để mở lịch ngay bên dưới và chọn ngày/tháng.
+ * Đọc nhật ký bữa ăn và kế hoạch dự tính calo hằng ngày từ Room Database.
  */
 class FoodDiaryFragment : Fragment() {
 
@@ -116,6 +116,7 @@ class FoodDiaryFragment : Fragment() {
 
     private fun refresh() {
         val root = page ?: return
+        val ctx = requireContext()
         val dayKey = dateKey()
         val dateLabel = if (dayKey == LinhDataStore.todayKey()) {
             "Hôm nay, ${LinhDataStore.showDate(dayKey)} ▾"
@@ -124,12 +125,25 @@ class FoodDiaryFragment : Fragment() {
         }
         root.findViewById<TextView>(R.id.diaryDateText).text = dateLabel
 
-        val meals = LinhDataStore.mealsFor(requireContext(), dayKey)
+        val meals = LinhDataStore.mealsFor(ctx, dayKey)
+        val plan = LinhDataStore.currentCaloriePlan(ctx)
         val totalCalories = meals.sumOf { it.kcal }
+        val targetCalories = plan.dailyCalorieTarget.coerceAtLeast(1200)
+        val remaining = targetCalories - totalCalories
 
         root.findViewById<TextView>(R.id.diaryTotalKcal).text = "$totalCalories kcal"
-        root.findViewById<ProgressBar>(R.id.diaryProgress).progress =
-            totalCalories.coerceIn(0, 2000)
+        val remainText = if (remaining >= 0) {
+            "Còn lại: ${LinhDataStore.formatKcalNumber(remaining)} kcal"
+        } else {
+            "Vượt mức: ${LinhDataStore.formatKcalNumber(-remaining)} kcal"
+        }
+        root.findViewById<TextView>(R.id.tvDiaryCaloriePlan).text =
+            "Dự tính: ${LinhDataStore.formatKcalNumber(targetCalories)} kcal/ngày · $remainText\n" +
+                "Đạm ${plan.proteinG}g · Tinh bột ${plan.carbsG}g · Chất béo ${plan.fatG}g"
+
+        val progressBar = root.findViewById<ProgressBar>(R.id.diaryProgress)
+        progressBar.max = targetCalories
+        progressBar.progress = totalCalories.coerceIn(0, targetCalories)
 
         val mealRows = listOf(
             LinhDataStore.BREAKFAST to R.id.diaryBreakfastInfo,
@@ -154,13 +168,17 @@ class FoodDiaryFragment : Fragment() {
         val recordedMealTypes = meals.map { it.mealType }.distinct().size
         val tip = when {
             meals.isEmpty() ->
-                "Chưa có món ăn trong ngày này. Chọn dấu (+) ở bữa phù hợp để bắt đầu."
+                "Mục tiêu hôm nay là ${LinhDataStore.formatKcalNumber(targetCalories)} kcal (${plan.goalType}). " +
+                    "Chọn dấu (+) ở bữa phù hợp để thêm từ 36 món trong CSDL."
+            remaining < 0 ->
+                "Lượng năng lượng đã vượt mức dự tính ${LinhDataStore.formatKcalNumber(-remaining)} kcal. " +
+                    "Bạn có thể cân bằng lại bằng bữa nhẹ hơn hoặc vận động thêm."
             recordedMealTypes < 3 ->
-                "Đã ghi $recordedMealTypes bữa. Bạn có thể bổ sung các bữa còn lại " +
-                    "để nhật ký đầy đủ hơn."
+                "Đã ghi $recordedMealTypes bữa ($totalCalories/${LinhDataStore.formatKcalNumber(targetCalories)} kcal). " +
+                    "Bạn còn ${LinhDataStore.formatKcalNumber(remaining)} kcal cho các bữa còn lại."
             else ->
-                "Bạn đã ghi $recordedMealTypes bữa. Hãy duy trì thực phẩm đa dạng " +
-                    "và uống nước theo nhu cầu."
+                "Bạn đã ghi $recordedMealTypes bữa rất đều đặn! Còn ${LinhDataStore.formatKcalNumber(remaining)} kcal " +
+                    "so với mức dự tính hằng ngày."
         }
         root.findViewById<TextView>(R.id.diaryTipText).text = tip
     }
