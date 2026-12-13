@@ -88,13 +88,10 @@ class RegisterActivity : AppCompatActivity() {
             return
         }
 
-        val user = preferences.getUser()
-        user.name = name
-        user.email = email
-        preferences.saveUser(user)
+        preferences.registerAccount(name, email, pass)
 
-        Toast.makeText(this, "Tạo tài khoản thành công! Hãy thiết lập hồ sơ", Toast.LENGTH_SHORT).show()
-        // Không đóng RegisterActivity tại đây: cho phép quay lại sửa thông tin.
+        Toast.makeText(this, "Đăng ký thành công! Vui lòng điền thông tin hồ sơ", Toast.LENGTH_SHORT).show()
+        // Không đóng RegisterActivity tại đây: cho phép quay lại sửa thông tin trước khi hoàn tất hồ sơ.
         val intent = Intent(this, SetupProfileActivity::class.java).apply {
             putExtra(SetupProfileActivity.EXTRA_FROM_REGISTER, true)
         }
