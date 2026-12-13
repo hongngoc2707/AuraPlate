@@ -1,0 +1,430 @@
+package com.example.auraplate.data.local.room
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.example.auraplate.data.model.CaloriePlan
+import com.example.auraplate.data.model.User
+import com.example.auraplate.utils.BmiCalculator
+import org.json.JSONArray
+import java.text.Normalizer
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@Database(
+    entities = [
+        UserEntity::class,
+        FoodEntity::class,
+        ActivityEntity::class,
+        CaloriePlanEntity::class,
+        MealLogEntity::class,
+        ExerciseLogEntity::class,
+        WeightRecordEntity::class
+    ],
+    version = 1,
+    exportSchema = false
+)
+abstract class AuraPlateDatabase : RoomDatabase() {
+    abstract fun userDao(): UserDao
+    abstract fun foodDao(): FoodDao
+    abstract fun activityDao(): ActivityDao
+    abstract fun caloriePlanDao(): CaloriePlanDao
+    abstract fun mealLogDao(): MealLogDao
+    abstract fun exerciseLogDao(): ExerciseLogDao
+    abstract fun weightRecordDao(): WeightRecordDao
+
+    companion object {
+        const val DATABASE_NAME = "auraplate_room.db"
+        private const val MIGRATION_PREF = "auraplate_room_meta"
+        private const val KEY_LEGACY_MIGRATED = "legacy_prefs_migrated_v1"
+
+        @Volatile
+        private var INSTANCE: AuraPlateDatabase? = null
+
+        @Volatile
+        private var seededInProcess: Boolean = false
+
+        fun getInstance(context: Context): AuraPlateDatabase {
+            val appContext = context.applicationContext
+            val db = INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    appContext,
+                    AuraPlateDatabase::class.java,
+                    DATABASE_NAME
+                )
+                    .allowMainThreadQueries()
+                    .fallbackToDestructiveMigration(true)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+            if (!seededInProcess) {
+                synchronized(this) {
+                    if (!seededInProcess) {
+                        ensureSeeded(appContext, db)
+                        migrateLegacyPrefsOnce(appContext, db)
+                        ensureInitialCaloriePlan(appContext, db)
+                        seededInProcess = true
+                    }
+                }
+            }
+            return db
+        }
+
+        val FOOD_CATEGORIES: List<String> = listOf(
+            "Tất cả", "Món chính", "Đạm", "Rau củ", "Trái cây", "Đồ uống", "Ăn nhẹ"
+        )
+
+        val DEFAULT_FOODS: List<FoodEntity> = listOf(
+            // 13 món nguyên bản của dự án
+            FoodEntity("rice", "Cơm trắng", "Món chính", 130, 2.7f, 28.2f, 0.3f, "100 g", "🍚", "rice", true),
+            FoodEntity("egg", "Trứng luộc", "Đạm", 78, 6.3f, 0.6f, 5.3f, "1 quả", "🥚", "egg", true),
+            FoodEntity("broccoli", "Bông cải xanh", "Rau củ", 34, 2.8f, 6.6f, 0.4f, "100 g", "🥦", "broccoli", true),
+            FoodEntity("sweet_potato", "Khoai lang", "Món chính", 86, 1.6f, 20.1f, 0.1f, "100 g", "🍠", "sweet_potato", true),
+            FoodEntity("chicken", "Ức gà nướng", "Đạm", 165, 31.0f, 0.0f, 3.6f, "100 g", "🍗", "chicken", true),
+            FoodEntity("avocado", "Bơ", "Trái cây", 160, 2.0f, 8.5f, 14.7f, "100 g", "🥑", "avocado", true),
+            FoodEntity("bread", "Bánh mì", "Món chính", 265, 9.0f, 49.0f, 3.2f, "100 g", "🍞", "bread", true),
+            FoodEntity("milk", "Sữa tươi", "Đồ uống", 61, 3.2f, 4.8f, 3.3f, "100 ml", "🥛", "milk", true),
+            FoodEntity("salmon", "Cá hồi", "Đạm", 208, 20.4f, 0.0f, 13.4f, "100 g", "🐟", "salmon", true),
+            FoodEntity("apple", "Táo", "Trái cây", 52, 0.3f, 13.8f, 0.2f, "100 g", "🍎", "apple", true),
+            FoodEntity("banana", "Chuối", "Trái cây", 89, 1.1f, 22.8f, 0.3f, "100 g", "🍌", "banana", true),
+            FoodEntity("oat", "Yến mạch đã nấu", "Món chính", 71, 2.5f, 12.0f, 1.5f, "100 g", "🥣", "food_bowl", true),
+            FoodEntity("yogurt", "Sữa chua", "Đồ uống", 60, 3.5f, 7.0f, 1.8f, "100 g", "🥛", "yogurt", true),
+            // 23 món Việt & thực phẩm lành mạnh bổ sung (tổng 36 món)
+            FoodEntity("brown_rice", "Cơm gạo lứt", "Món chính", 112, 2.6f, 23.5f, 0.9f, "100 g", "🍚", "rice", true),
+            FoodEntity("pho_bo", "Phở bò tái", "Món chính", 430, 25.0f, 52.0f, 12.0f, "1 tô", "🍜", "food_bowl", true),
+            FoodEntity("bun_cha", "Bún chả Hà Nội", "Món chính", 480, 24.0f, 56.0f, 17.0f, "1 phần", "🍜", "food_bowl", false),
+            FoodEntity("com_tam", "Cơm tấm sườn nướng", "Món chính", 620, 30.0f, 74.0f, 22.0f, "1 đĩa", "🍛", "rice", true),
+            FoodEntity("banh_mi_trung", "Bánh mì ốp la", "Món chính", 380, 16.0f, 46.0f, 14.0f, "1 ổ", "🥖", "bread", true),
+            FoodEntity("xoi_ga", "Xôi gà xé", "Món chính", 410, 21.0f, 58.0f, 10.0f, "1 gói", "🍚", "food_bowl", false),
+            FoodEntity("chao_ga", "Cháo gà nấm", "Món chính", 220, 16.0f, 28.0f, 4.5f, "1 tô", "🥣", "food_bowl", false),
+            FoodEntity("beef_lean", "Thịt bò nạc áp chảo", "Đạm", 185, 26.0f, 0.0f, 8.5f, "100 g", "🥩", "chicken", true),
+            FoodEntity("shrimp", "Tôm hấp", "Đạm", 99, 24.0f, 0.2f, 0.3f, "100 g", "🦐", "salmon", true),
+            FoodEntity("tofu", "Đậu phụ hấp", "Đạm", 76, 8.0f, 1.9f, 4.8f, "100 g", "🧈", "food_bowl", false),
+            FoodEntity("pork_lean", "Thịt heo nạc luộc", "Đạm", 143, 26.0f, 0.0f, 3.5f, "100 g", "🍖", "chicken", false),
+            FoodEntity("mackerel", "Cá thu sốt cà", "Đạm", 205, 19.0f, 3.5f, 13.0f, "100 g", "🐟", "salmon", false),
+            FoodEntity("salad_mix", "Salad rau trộn", "Rau củ", 65, 2.2f, 7.5f, 3.0f, "1 đĩa", "🥗", "salad", true),
+            FoodEntity("morning_glory", "Rau muống luộc", "Rau củ", 25, 2.6f, 3.1f, 0.2f, "100 g", "🥬", "broccoli", false),
+            FoodEntity("cucumber", "Dưa leo", "Rau củ", 16, 0.7f, 3.6f, 0.1f, "100 g", "🥒", "salad", false),
+            FoodEntity("tomato", "Cà chua bi", "Rau củ", 18, 0.9f, 3.9f, 0.2f, "100 g", "🍅", "salad", false),
+            FoodEntity("watermelon", "Dưa hấu", "Trái cây", 30, 0.6f, 7.6f, 0.2f, "100 g", "🍉", "apple", false),
+            FoodEntity("orange", "Cam tươi", "Trái cây", 47, 0.9f, 11.8f, 0.1f, "100 g", "🍊", "apple", false),
+            FoodEntity("dragon_fruit", "Thanh long", "Trái cây", 50, 1.1f, 11.0f, 0.4f, "100 g", "🍈", "apple", false),
+            FoodEntity("soy_milk", "Sữa đậu nành không đường", "Đồ uống", 45, 3.3f, 3.0f, 1.8f, "100 ml", "🥛", "milk", false),
+            FoodEntity("black_coffee", "Cà phê đen không đường", "Đồ uống", 5, 0.3f, 0.0f, 0.0f, "1 ly", "☕", "milk", false),
+            FoodEntity("almonds", "Hạt hạnh nhân rang", "Ăn nhẹ", 170, 6.0f, 6.0f, 15.0f, "30 g", "🥜", "avocado", true),
+            FoodEntity("granola", "Granola ngũ cốc", "Ăn nhẹ", 145, 4.2f, 20.0f, 5.5f, "30 g", "🥣", "food_bowl", false)
+        )
+
+        val DEFAULT_ACTIVITIES: List<ActivityEntity> = listOf(
+            // 7 hoạt động chính trên lưới AddExerciseActivity
+            ActivityEntity("walking", "Đi bộ", "Cardio", 3.5, true),
+            ActivityEntity("running", "Chạy bộ", "Cardio", 8.5, true),
+            ActivityEntity("yoga", "Yoga", "Thư giãn", 3.0, true),
+            ActivityEntity("gym", "Tập gym", "Sức mạnh", 6.0, true),
+            ActivityEntity("cycling", "Đạp xe", "Cardio", 7.5, true),
+            ActivityEntity("dancing", "Nhảy múa", "Cardio", 6.5, true),
+            ActivityEntity("swimming", "Bơi lội", "Cardio", 8.0, true),
+            // 8 hoạt động gợi ý mở rộng trong hộp thoại Khác
+            ActivityEntity("badminton", "Cầu lông", "Thể thao", 5.5, false),
+            ActivityEntity("football", "Bóng đá", "Thể thao", 7.0, false),
+            ActivityEntity("basketball", "Bóng rổ", "Thể thao", 6.5, false),
+            ActivityEntity("jump_rope", "Nhảy dây", "Cardio", 10.0, false),
+            ActivityEntity("stair_climb", "Leo cầu thang", "Cardio", 8.0, false),
+            ActivityEntity("hiit", "HIIT / Cardio", "Cardio", 9.5, false),
+            ActivityEntity("pilates", "Pilates", "Thư giãn", 3.5, false),
+            ActivityEntity("table_tennis", "Bóng bàn", "Thể thao", 4.0, false)
+        )
+
+        private fun ensureSeeded(context: Context, db: AuraPlateDatabase) {
+            if (db.foodDao().count() < DEFAULT_FOODS.size) {
+                db.foodDao().upsertAll(DEFAULT_FOODS)
+            }
+            if (db.activityDao().count() < DEFAULT_ACTIVITIES.size) {
+                db.activityDao().upsertAll(DEFAULT_ACTIVITIES)
+            }
+        }
+
+        private fun migrateLegacyPrefsOnce(context: Context, db: AuraPlateDatabase) {
+            val meta = context.getSharedPreferences(MIGRATION_PREF, Context.MODE_PRIVATE)
+            if (meta.getBoolean(KEY_LEGACY_MIGRATED, false)) return
+
+            // Migrate legacy meals & exercises from auraplate_linh_demo
+            val legacyLinh = context.getSharedPreferences("auraplate_linh_demo", Context.MODE_PRIVATE)
+            if (db.mealLogDao().count() == 0) {
+                val mealsRaw = legacyLinh.getString("meals", "[]") ?: "[]"
+                val arr = try { JSONArray(mealsRaw) } catch (_: Exception) { JSONArray() }
+                val entities = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    MealLogEntity(
+                        date = o.optString("date"),
+                        mealType = o.optString("type"),
+                        foodId = o.optString("foodId"),
+                        foodName = o.optString("name"),
+                        quantity = o.optInt("quantity", 1),
+                        kcal = o.optInt("kcal", 0)
+                    )
+                }
+                if (entities.isNotEmpty()) db.mealLogDao().insertAll(entities)
+            }
+            if (db.exerciseLogDao().count() == 0) {
+                val exRaw = legacyLinh.getString("exercises", "[]") ?: "[]"
+                val arr = try { JSONArray(exRaw) } catch (_: Exception) { JSONArray() }
+                val entities = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val name = o.optString("name")
+                    val met = db.activityDao().getByName(name)?.metValue ?: 5.0
+                    ExerciseLogEntity(
+                        date = o.optString("date"),
+                        activityName = name,
+                        minutes = o.optInt("minutes", 0),
+                        intensity = o.optString("intensity", "Vừa"),
+                        metValue = met,
+                        kcal = o.optInt("kcal", 0)
+                    )
+                }
+                if (entities.isNotEmpty()) db.exerciseLogDao().insertAll(entities)
+            }
+
+            // Migrate legacy weight records from auraplate_weight_history_v2
+            if (db.weightRecordDao().count() == 0) {
+                val weightRaw = context.getSharedPreferences("auraplate_weight_history_v2", Context.MODE_PRIVATE)
+                    .getString("records", "[]") ?: "[]"
+                val arr = try { JSONArray(weightRaw) } catch (_: Exception) { JSONArray() }
+                val entities = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val w = o.optDouble("weight", 0.0).toFloat()
+                    if (w <= 0f) return@mapNotNull null
+                    WeightRecordEntity(
+                        date = o.optString("date", ""),
+                        weightKg = w,
+                        bmi = o.optDouble("bmi", 0.0).toFloat(),
+                        note = o.optString("note", "")
+                    )
+                }
+                if (entities.isNotEmpty()) db.weightRecordDao().insertAll(entities)
+            }
+
+            // Migrate legacy registered user from AuraPlatePrefs
+            val legacyUserPrefs = context.getSharedPreferences("AuraPlatePrefs", Context.MODE_PRIVATE)
+            val regEmail = legacyUserPrefs.getString("registered_email", "").orEmpty()
+            val regHash = legacyUserPrefs.getString("registered_password_hash", "").orEmpty()
+            if (regEmail.isNotBlank() && db.userDao().getByEmail(regEmail) == null) {
+                db.userDao().upsert(
+                    UserEntity(
+                        email = regEmail,
+                        fullName = legacyUserPrefs.getString("user_name", "bạn") ?: "bạn",
+                        passwordHash = regHash,
+                        age = legacyUserPrefs.getInt("user_age", 0),
+                        gender = legacyUserPrefs.getString("user_gender", "Nam") ?: "Nam",
+                        heightCm = legacyUserPrefs.getFloat("user_height", 0f),
+                        currentWeightKg = legacyUserPrefs.getFloat("user_weight", 0f),
+                        initialWeightKg = legacyUserPrefs.getFloat("initial_weight_kg", 0f),
+                        initialWeightDate = legacyUserPrefs.getString("initial_weight_date", "") ?: "",
+                        activityLevel = legacyUserPrefs.getString("user_activity_level", "Vận động nhẹ") ?: "Vận động nhẹ",
+                        goalType = legacyUserPrefs.getString("goal_type", "Giảm cân") ?: "Giảm cân",
+                        targetWeightKg = legacyUserPrefs.getFloat("target_weight", 0f),
+                        goalDuration = legacyUserPrefs.getString("goal_duration", "") ?: "",
+                        waterIntakeMl = legacyUserPrefs.getInt("water_intake_ml", 0),
+                        streakDays = legacyUserPrefs.getInt("streak_days", 0),
+                        profileConfirmed = legacyUserPrefs.getBoolean("profile_confirmed", false),
+                        goalConfirmed = legacyUserPrefs.getBoolean("goal_confirmed", false)
+                    )
+                )
+            }
+
+            meta.edit().putBoolean(KEY_LEGACY_MIGRATED, true).apply()
+        }
+
+        private fun ensureInitialCaloriePlan(context: Context, db: AuraPlateDatabase) {
+            if (db.caloriePlanDao().count() > 0) return
+            val prefs = context.getSharedPreferences("AuraPlatePrefs", Context.MODE_PRIVATE)
+            val user = User(
+                name = prefs.getString("user_name", "bạn") ?: "bạn",
+                email = prefs.getString("user_email", "") ?: "",
+                age = prefs.getInt("user_age", 0),
+                gender = prefs.getString("user_gender", "Nam") ?: "Nam",
+                heightCm = prefs.getFloat("user_height", 0f),
+                currentWeightKg = prefs.getFloat("user_weight", 0f),
+                targetWeightKg = prefs.getFloat("target_weight", 0f)
+            )
+            val activityLevel = prefs.getString("user_activity_level", "Vận động nhẹ") ?: "Vận động nhẹ"
+            val goalType = prefs.getString("goal_type", "Giảm cân") ?: "Giảm cân"
+            val plan = computeCaloriePlan(user, activityLevel, goalType)
+            db.caloriePlanDao().insert(plan.toEntity(user.email))
+        }
+
+        fun normalizeSearch(input: String): String {
+            val normalized = Normalizer.normalize(input.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            return normalized
+                .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                .replace('đ', 'd')
+        }
+
+        fun computeCaloriePlan(
+            user: User,
+            activityLevel: String,
+            goalType: String
+        ): CaloriePlan {
+            val now = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("vi", "VN")).format(Date())
+            val hasBodyMetrics = user.currentWeightKg > 0f && user.heightCm > 0f
+            val ageSafe = if (user.age in 10..100) user.age else 22
+
+            val bmr: Int
+            val tdee: Int
+            if (hasBodyMetrics) {
+                bmr = BmiCalculator.calculateBmr(user.currentWeightKg, user.heightCm, ageSafe, user.gender)
+                    .coerceAtLeast(1100)
+                val multiplier = when (activityLevel.trim()) {
+                    "Ít vận động" -> 1.2
+                    "Vận động nhẹ" -> 1.375
+                    "Vận động vừa" -> 1.55
+                    "Vận động nhiều" -> 1.725
+                    else -> 1.375
+                }
+                tdee = (bmr * multiplier).roundToInt()
+            } else {
+                bmr = 1480
+                tdee = 2000
+            }
+
+            val targetKcal: Int
+            val burnTarget: Int
+            val proteinPct: Double
+            val carbsPct: Double
+            val fatPct: Double
+            val note: String
+
+            when (goalType.trim()) {
+                "Giảm cân" -> {
+                    targetKcal = (tdee - 400).coerceAtLeast(1200)
+                    burnTarget = 350
+                    proteinPct = 0.30
+                    carbsPct = 0.40
+                    fatPct = 0.30
+                    note = if (hasBodyMetrics) {
+                        "Thâm hụt khoảng 400 kcal/ngày (~0,35–0,4 kg/tuần)"
+                    } else {
+                        "Mức giảm cân tham khảo — cập nhật hồ sơ để tính chính xác"
+                    }
+                }
+                "Tăng cân" -> {
+                    targetKcal = (tdee + 350).coerceAtMost(3600)
+                    burnTarget = 220
+                    proteinPct = 0.25
+                    carbsPct = 0.50
+                    fatPct = 0.25
+                    note = if (hasBodyMetrics) {
+                        "Dư khoảng 350 kcal/ngày giúp tăng cân lành mạnh"
+                    } else {
+                        "Mức tăng cân tham khảo — cập nhật hồ sơ để tính chính xác"
+                    }
+                }
+                else -> {
+                    targetKcal = tdee.coerceIn(1300, 3200)
+                    burnTarget = 280
+                    proteinPct = 0.25
+                    carbsPct = 0.45
+                    fatPct = 0.30
+                    note = if (hasBodyMetrics) {
+                        "Cân bằng năng lượng nạp và tiêu hao để duy trì vóc dáng"
+                    } else {
+                        "Mức duy trì tham khảo — cập nhật hồ sơ để tính chính xác"
+                    }
+                }
+            }
+
+            val proteinG = (targetKcal * proteinPct / 4.0).roundToInt()
+            val carbsG = (targetKcal * carbsPct / 4.0).roundToInt()
+            val fatG = (targetKcal * fatPct / 9.0).roundToInt()
+
+            return CaloriePlan(
+                updatedAt = now,
+                weightKg = user.currentWeightKg,
+                heightCm = user.heightCm,
+                age = if (hasBodyMetrics) ageSafe else 0,
+                gender = user.gender,
+                activityLevel = activityLevel,
+                goalType = goalType,
+                targetWeightKg = user.targetWeightKg,
+                bmrKcal = bmr,
+                tdeeKcal = tdee,
+                dailyCalorieTarget = targetKcal,
+                dailyBurnTarget = burnTarget,
+                proteinG = proteinG,
+                carbsG = carbsG,
+                fatG = fatG,
+                summaryNote = note
+            )
+        }
+
+        fun syncCaloriePlan(
+            context: Context,
+            user: User,
+            activityLevel: String,
+            goalType: String
+        ): CaloriePlan {
+            val db = getInstance(context)
+            val computed = computeCaloriePlan(user, activityLevel, goalType)
+            val latest = db.caloriePlanDao().getLatest()
+            val unchanged = latest != null &&
+                latest.weightKg == computed.weightKg &&
+                latest.heightCm == computed.heightCm &&
+                latest.age == computed.age &&
+                latest.gender == computed.gender &&
+                latest.activityLevel == computed.activityLevel &&
+                latest.goalType == computed.goalType &&
+                latest.targetWeightKg == computed.targetWeightKg &&
+                latest.dailyCalorieTarget == computed.dailyCalorieTarget &&
+                latest.dailyBurnTarget == computed.dailyBurnTarget
+            if (unchanged && latest != null) {
+                return latest.toModel()
+            }
+            val newId = db.caloriePlanDao().insert(computed.toEntity(user.email))
+            return computed.copy(id = newId)
+        }
+
+        fun CaloriePlan.toEntity(email: String): CaloriePlanEntity = CaloriePlanEntity(
+            id = id,
+            userEmail = email,
+            updatedAt = updatedAt,
+            weightKg = weightKg,
+            heightCm = heightCm,
+            age = age,
+            gender = gender,
+            activityLevel = activityLevel,
+            goalType = goalType,
+            targetWeightKg = targetWeightKg,
+            bmrKcal = bmrKcal,
+            tdeeKcal = tdeeKcal,
+            dailyCalorieTarget = dailyCalorieTarget,
+            dailyBurnTarget = dailyBurnTarget,
+            proteinG = proteinG,
+            carbsG = carbsG,
+            fatG = fatG,
+            summaryNote = summaryNote
+        )
+
+        fun CaloriePlanEntity.toModel(): CaloriePlan = CaloriePlan(
+            id = id,
+            updatedAt = updatedAt,
+            weightKg = weightKg,
+            heightCm = heightCm,
+            age = age,
+            gender = gender,
+            activityLevel = activityLevel,
+            goalType = goalType,
+            targetWeightKg = targetWeightKg,
+            bmrKcal = bmrKcal,
+            tdeeKcal = tdeeKcal,
+            dailyCalorieTarget = dailyCalorieTarget,
+            dailyBurnTarget = dailyBurnTarget,
+            proteinG = proteinG,
+            carbsG = carbsG,
+            fatG = fatG,
+            summaryNote = summaryNote
+        )
+    }
+}
