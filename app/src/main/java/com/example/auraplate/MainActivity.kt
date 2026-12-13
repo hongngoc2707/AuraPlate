@@ -1,11 +1,14 @@
 package com.example.auraplate
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.example.auraplate.data.local.AppPreferences
 import com.example.auraplate.databinding.ActivityMainBinding
+import com.example.auraplate.ui.auth.LoginActivity
 import com.example.auraplate.ui.dialog.QuickAddBottomSheet
 import com.example.auraplate.ui.diary.FoodDiaryFragment
 import com.example.auraplate.ui.exercise.ExerciseFragment
@@ -25,6 +28,19 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Bảo vệ luồng bắt buộc: Đăng ký -> Thiết lập hồ sơ -> Đăng nhập mới được vào ứng dụng.
+        val prefs = AppPreferences(this)
+        if (!prefs.isLoggedIn || !prefs.hasRegisteredAccount() || !prefs.hasSavedProfile()) {
+            prefs.isLoggedIn = false
+            val loginIntent = Intent(this, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            startActivity(loginIntent)
+            finish()
+            return
+        }
+
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applySystemBars(binding.root)

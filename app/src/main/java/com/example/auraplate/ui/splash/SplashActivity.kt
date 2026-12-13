@@ -17,7 +17,9 @@ class SplashActivity : AppCompatActivity() {
         applySystemBars(binding.root)
         // Figma 01: the CTA starts the journey. Do not auto-skip this screen.
         binding.btnStartJourney.setOnClickListener {
-            val target = if (AppPreferences(this).isLoggedIn) MainActivity::class.java else LoginActivity::class.java
+            val prefs = AppPreferences(this)
+            val canEnterApp = prefs.isLoggedIn && prefs.hasRegisteredAccount() && prefs.hasSavedProfile()
+            val target = if (canEnterApp) MainActivity::class.java else LoginActivity::class.java
             startActivity(Intent(this, target))
             finish()
         }
