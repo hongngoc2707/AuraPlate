@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.example.auraplate.MainActivity
 import com.example.auraplate.ui.auth.LoginActivity
 import com.example.auraplate.ui.auth.RegisterActivity
 import com.example.auraplate.utils.applySystemBars
@@ -126,11 +125,13 @@ class SetupProfileActivity : AppCompatActivity() {
         preferences.saveUser(user)
         preferences.markProfileCompleted(weight, height)
         preferences.saveActivityLevel(activityLevel)
-        preferences.isLoggedIn = true
-        Toast.makeText(this, "Đã lưu hồ sơ", Toast.LENGTH_SHORT).show()
-        val intent = Intent(this, MainActivity::class.java).apply {
+        // Chưa tự động vào app: chuyển sang màn hình Đăng nhập để người dùng đăng nhập bằng tài khoản vừa tạo.
+        preferences.isLoggedIn = false
+        Toast.makeText(this, "Đã lưu hồ sơ! Vui lòng đăng nhập để vào ứng dụng", Toast.LENGTH_LONG).show()
+        val intent = Intent(this, LoginActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         startActivity(intent)
+        finish()
     }
 }
