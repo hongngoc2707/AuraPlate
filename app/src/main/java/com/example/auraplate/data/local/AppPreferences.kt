@@ -3,6 +3,8 @@ package com.example.auraplate.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.auraplate.data.model.User
+import java.security.MessageDigest
+import java.util.Locale
 import kotlin.math.min
 
 class AppPreferences(context: Context) {
@@ -12,6 +14,8 @@ class AppPreferences(context: Context) {
     companion object {
         private const val PREF_NAME = "AuraPlatePrefs"
         private const val KEY_IS_LOGGED_IN = "is_logged_in"
+        private const val KEY_REGISTERED_EMAIL = "registered_email"
+        private const val KEY_REGISTERED_PASSWORD_HASH = "registered_password_hash"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_USER_EMAIL = "user_email"
         private const val KEY_USER_AGE = "user_age"
@@ -31,6 +35,60 @@ class AppPreferences(context: Context) {
     var isLoggedIn: Boolean
         get() = prefs.getBoolean(KEY_IS_LOGGED_IN, false)
         set(value) = prefs.edit().putBoolean(KEY_IS_LOGGED_IN, value).apply()
+
+    private fun normalizeEmail(email: String): String =
+        email.trim().lowercase(Locale.ROOT)
+
+    private fun hashPassword(password: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        return digest.digest(password.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Lưu tài khoản mới đăng ký. Chưa đăng nhập ngay — người dùng cần hoàn tất
+     * Thiết lập hồ sơ rồi mới đăng nhập để vào ứng dụng.
+     */
+    fun registerAccount(name: String, email: String, password: String) {
+        val normalizedEmail = normalizeEmail(email)
+        val previousEmail = prefs.getString(KEY_REGISTERED_EMAIL, "").orEmpty()
+        val isDifferentAccount = previousEmail.isNotBlank() && previousEmail != normalizedEmail
+
+        val editor = prefs.edit()
+            .putString(KEY_USER_NAME, name.trim())
+            .putString(KEY_USER_EMAIL, normalizedEmail)
+            .putString(KEY_REGISTERED_EMAIL, normalizedEmail)
+            .putString(KEY_REGISTERED_PASSWORD_HASH, hashPassword(password))
+            .putBoolean(KEY_IS_LOGGED_IN, false)
+            .putBoolean(KEY_PROFILE_CONFIRMED, false)
+            .remove(KEY_INITIAL_WEIGHT)
+            .remove(KEY_INITIAL_WEIGHT_DATE)
+
+        if (isDifferentAccount) {
+            editor
+                .putBoolean(KEY_GOAL_CONFIRMED, false)
+                .putFloat(KEY_TARGET_WEIGHT, 0f)
+                .remove(KEY_GOAL_DURATION)
+        }
+        editor.apply()
+    }
+
+    fun hasRegisteredAccount(): Boolean {
+        val savedEmail = prefs.getString(KEY_REGISTERED_EMAIL, "").orEmpty()
+        val savedHash = prefs.getString(KEY_REGISTERED_PASSWORD_HASH, "").orEmpty()
+        return savedEmail.isNotBlank() && savedHash.isNotBlank()
+    }
+
+    fun isEmailRegistered(email: String): Boolean {
+        val savedEmail = prefs.getString(KEY_REGISTERED_EMAIL, "").orEmpty()
+        return savedEmail.isNotBlank() && savedEmail == normalizeEmail(email)
+    }
+
+    fun verifyCredentials(email: String, password: String): Boolean {
+        if (!isEmailRegistered(email)) return false
+        val savedHash = prefs.getString(KEY_REGISTERED_PASSWORD_HASH, "").orEmpty()
+        return savedHash.isNotBlank() && savedHash == hashPassword(password)
+    }
 
     fun getUser(): User {
         return User(
