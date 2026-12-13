@@ -88,6 +88,13 @@ class RegisterActivity : AppCompatActivity() {
             return
         }
 
+        if (preferences.isCompletedAccount(email)) {
+            binding.edtRegEmail.error = "Email này đã được đăng ký"
+            binding.edtRegEmail.requestFocus()
+            Toast.makeText(this, "Email này đã tồn tại. Vui lòng đăng nhập hoặc dùng email khác", Toast.LENGTH_LONG).show()
+            return
+        }
+
         preferences.registerAccount(name, email, pass)
 
         Toast.makeText(this, "Đăng ký thành công! Vui lòng điền thông tin hồ sơ", Toast.LENGTH_SHORT).show()

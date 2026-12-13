@@ -117,6 +117,8 @@ data class CaloriePlanEntity(
 data class MealLogEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "user_email")
+    val userEmail: String = "",
     val date: String,
     @ColumnInfo(name = "meal_type")
     val mealType: String,
@@ -134,6 +136,8 @@ data class MealLogEntity(
 data class ExerciseLogEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "user_email")
+    val userEmail: String = "",
     val date: String,
     @ColumnInfo(name = "activity_name")
     val activityName: String,
@@ -150,6 +154,8 @@ data class ExerciseLogEntity(
 data class WeightRecordEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "user_email")
+    val userEmail: String = "",
     val date: String,
     @ColumnInfo(name = "weight_kg")
     val weightKg: Float,

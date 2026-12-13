@@ -40,10 +40,19 @@ class AppPreferences(context: Context) {
 
     var isLoggedIn: Boolean
         get() = prefs.getBoolean(KEY_IS_LOGGED_IN, false)
-        set(value) = prefs.edit().putBoolean(KEY_IS_LOGGED_IN, value).apply()
+        set(value) {
+            prefs.edit().putBoolean(KEY_IS_LOGGED_IN, value).commit()
+        }
 
     private fun normalizeEmail(email: String): String =
         email.trim().lowercase(Locale.ROOT)
+
+    /** Email chuẩn hóa của tài khoản đang hoạt động (dùng tách biệt lịch sử cân nặng, bữa ăn, vận động & calo). */
+    fun activeUserEmail(): String =
+        normalizeEmail(
+            prefs.getString(KEY_REGISTERED_EMAIL, "").orEmpty()
+                .ifBlank { prefs.getString(KEY_USER_EMAIL, "").orEmpty() }
+        )
 
     private fun hashPassword(password: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -51,57 +60,63 @@ class AppPreferences(context: Context) {
             .joinToString("") { "%02x".format(it) }
     }
 
+    /** Kiểm tra email đã đăng ký và hoàn tất hồ sơ trước đó chưa (tránh ghi đè tài khoản cũ). */
+    fun isCompletedAccount(email: String): Boolean {
+        val normalized = normalizeEmail(email)
+        if (normalized.isBlank()) return false
+        return db.userDao().getByEmail(normalized)?.profileConfirmed == true
+    }
+
     /**
-     * Lưu tài khoản mới đăng ký vào Room Database (`users`) và phiên cục bộ.
+     * Lưu tài khoản mới đăng ký vào Room Database (`users`) và làm sạch toàn bộ phiên của tài khoản cũ.
      * Chưa đăng nhập ngay — người dùng cần hoàn tất Thiết lập hồ sơ rồi mới đăng nhập để vào ứng dụng.
      */
     fun registerAccount(name: String, email: String, password: String) {
         val normalizedEmail = normalizeEmail(email)
         val cleanName = name.trim()
         val pwdHash = hashPassword(password)
-        val previousEmail = prefs.getString(KEY_REGISTERED_EMAIL, "").orEmpty()
-        val isDifferentAccount = previousEmail.isNotBlank() && previousEmail != normalizedEmail
 
-        val editor = prefs.edit()
+        prefs.edit()
             .putString(KEY_USER_NAME, cleanName)
             .putString(KEY_USER_EMAIL, normalizedEmail)
             .putString(KEY_REGISTERED_EMAIL, normalizedEmail)
             .putString(KEY_REGISTERED_PASSWORD_HASH, pwdHash)
             .putBoolean(KEY_IS_LOGGED_IN, false)
             .putBoolean(KEY_PROFILE_CONFIRMED, false)
+            .putBoolean(KEY_GOAL_CONFIRMED, false)
+            .putInt(KEY_USER_AGE, 0)
+            .putString(KEY_USER_GENDER, "Nam")
+            .putFloat(KEY_HEIGHT, 0f)
+            .putFloat(KEY_WEIGHT, 0f)
+            .putFloat(KEY_TARGET_WEIGHT, 0f)
+            .putString(KEY_ACTIVITY_LEVEL, "Vận động nhẹ")
+            .putString(KEY_GOAL_TYPE, "Giảm cân")
+            .putInt(KEY_WATER_ML, 0)
+            .putInt(KEY_STREAK_DAYS, 0)
             .remove(KEY_INITIAL_WEIGHT)
             .remove(KEY_INITIAL_WEIGHT_DATE)
-
-        if (isDifferentAccount) {
-            editor
-                .putInt(KEY_USER_AGE, 0)
-                .putFloat(KEY_HEIGHT, 0f)
-                .putFloat(KEY_WEIGHT, 0f)
-                .putBoolean(KEY_GOAL_CONFIRMED, false)
-                .putFloat(KEY_TARGET_WEIGHT, 0f)
-                .remove(KEY_GOAL_DURATION)
-        }
-        editor.apply()
+            .remove(KEY_GOAL_DURATION)
+            .commit()
 
         db.userDao().upsert(
             UserEntity(
                 email = normalizedEmail,
                 fullName = cleanName,
                 passwordHash = pwdHash,
-                age = if (isDifferentAccount) 0 else prefs.getInt(KEY_USER_AGE, 0),
-                gender = prefs.getString(KEY_USER_GENDER, "Nam") ?: "Nam",
-                heightCm = if (isDifferentAccount) 0f else prefs.getFloat(KEY_HEIGHT, 0f),
-                currentWeightKg = if (isDifferentAccount) 0f else prefs.getFloat(KEY_WEIGHT, 0f),
+                age = 0,
+                gender = "Nam",
+                heightCm = 0f,
+                currentWeightKg = 0f,
                 initialWeightKg = 0f,
                 initialWeightDate = "",
-                activityLevel = getActivityLevel(),
-                goalType = getGoalType(),
-                targetWeightKg = if (isDifferentAccount) 0f else prefs.getFloat(KEY_TARGET_WEIGHT, 0f),
-                goalDuration = if (isDifferentAccount) "" else goalDuration(),
-                waterIntakeMl = getWaterIntakeMl(),
-                streakDays = getStreakDays(),
+                activityLevel = "Vận động nhẹ",
+                goalType = "Giảm cân",
+                targetWeightKg = 0f,
+                goalDuration = "",
+                waterIntakeMl = 0,
+                streakDays = 0,
                 profileConfirmed = false,
-                goalConfirmed = if (isDifferentAccount) false else hasSavedGoal(),
+                goalConfirmed = false,
                 updatedAt = System.currentTimeMillis()
             )
         )
@@ -154,23 +169,29 @@ class AppPreferences(context: Context) {
             .putFloat(KEY_TARGET_WEIGHT, entity.targetWeightKg)
             .putString(KEY_ACTIVITY_LEVEL, entity.activityLevel)
             .putString(KEY_GOAL_TYPE, entity.goalType)
-            .putString(KEY_GOAL_DURATION, entity.goalDuration)
             .putInt(KEY_WATER_ML, entity.waterIntakeMl)
             .putInt(KEY_STREAK_DAYS, entity.streakDays)
             .putBoolean(KEY_PROFILE_CONFIRMED, entity.profileConfirmed)
             .putBoolean(KEY_GOAL_CONFIRMED, entity.goalConfirmed)
+
         if (entity.initialWeightKg > 0f) {
             editor.putFloat(KEY_INITIAL_WEIGHT, entity.initialWeightKg)
             editor.putString(KEY_INITIAL_WEIGHT_DATE, entity.initialWeightDate)
+        } else {
+            editor.remove(KEY_INITIAL_WEIGHT)
+            editor.remove(KEY_INITIAL_WEIGHT_DATE)
         }
-        editor.apply()
+
+        if (entity.goalDuration.isNotBlank()) {
+            editor.putString(KEY_GOAL_DURATION, entity.goalDuration)
+        } else {
+            editor.remove(KEY_GOAL_DURATION)
+        }
+        editor.commit()
     }
 
     private fun syncUserToRoom(refreshCaloriePlan: Boolean) {
-        val activeEmail = normalizeEmail(
-            prefs.getString(KEY_REGISTERED_EMAIL, "").orEmpty()
-                .ifBlank { prefs.getString(KEY_USER_EMAIL, "").orEmpty() }
-        )
+        val activeEmail = activeUserEmail()
         if (activeEmail.isNotBlank()) {
             val existing = db.userDao().getByEmail(activeEmail)
             val passwordHash = prefs.getString(KEY_REGISTERED_PASSWORD_HASH, "").orEmpty()
@@ -229,14 +250,14 @@ class AppPreferences(context: Context) {
             .putFloat(KEY_HEIGHT, user.heightCm)
             .putFloat(KEY_WEIGHT, user.currentWeightKg)
             .putFloat(KEY_TARGET_WEIGHT, user.targetWeightKg)
-            .apply()
+            .commit()
         syncUserToRoom(refreshCaloriePlan = true)
     }
 
     /** Chỉ hiện chỉ số cá nhân khi người dùng đã chủ động lưu hồ sơ. */
     fun hasSavedProfile(): Boolean = prefs.getBoolean(KEY_PROFILE_CONFIRMED, false)
 
-    /** Ghi nhận cân nặng ban đầu duy nhất khi hoàn thành hồ sơ lần đầu. */
+    /** Ghi nhận cân nặng ban đầu duy nhất cho tài khoản hiện tại khi hoàn thành hồ sơ lần đầu. */
     fun markProfileCompleted(weightKg: Float, heightCm: Float) {
         if (!hasSavedProfile() && weightKg > 0f && heightCm > 0f) {
             val today = java.text.SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN"))
@@ -244,14 +265,14 @@ class AppPreferences(context: Context) {
             prefs.edit()
                 .putFloat(KEY_INITIAL_WEIGHT, weightKg)
                 .putString(KEY_INITIAL_WEIGHT_DATE, today)
-                .apply()
+                .commit()
             val bmi = com.example.auraplate.utils.BmiCalculator.calculateBmi(weightKg, heightCm)
             WeightHistoryStore.addRecordIfDateAbsent(
                 prefsContext,
                 com.example.auraplate.data.model.WeightRecord(today, weightKg, bmi, "Thiết lập hồ sơ")
             )
         }
-        prefs.edit().putBoolean(KEY_PROFILE_CONFIRMED, true).apply()
+        prefs.edit().putBoolean(KEY_PROFILE_CONFIRMED, true).commit()
         syncUserToRoom(refreshCaloriePlan = true)
     }
 
@@ -265,7 +286,7 @@ class AppPreferences(context: Context) {
     fun goalDuration(): String = prefs.getString(KEY_GOAL_DURATION, "") ?: ""
 
     fun saveGoalDuration(value: String) {
-        prefs.edit().putString(KEY_GOAL_DURATION, value).apply()
+        prefs.edit().putString(KEY_GOAL_DURATION, value).commit()
         syncUserToRoom(refreshCaloriePlan = false)
     }
 
@@ -274,14 +295,14 @@ class AppPreferences(context: Context) {
         prefs.getString(KEY_ACTIVITY_LEVEL, "Vận động nhẹ") ?: "Vận động nhẹ"
 
     fun saveActivityLevel(value: String) {
-        prefs.edit().putString(KEY_ACTIVITY_LEVEL, value).apply()
+        prefs.edit().putString(KEY_ACTIVITY_LEVEL, value).commit()
         syncUserToRoom(refreshCaloriePlan = true)
     }
 
     fun getGoalType(): String = prefs.getString(KEY_GOAL_TYPE, "Giảm cân") ?: "Giảm cân"
 
     fun saveGoalType(goalType: String) {
-        prefs.edit().putString(KEY_GOAL_TYPE, goalType).putBoolean(KEY_GOAL_CONFIRMED, true).apply()
+        prefs.edit().putString(KEY_GOAL_TYPE, goalType).putBoolean(KEY_GOAL_CONFIRMED, true).commit()
         syncUserToRoom(refreshCaloriePlan = true)
     }
 
@@ -289,7 +310,7 @@ class AppPreferences(context: Context) {
 
     fun addWater(amountMl: Int) {
         val current = getWaterIntakeMl()
-        prefs.edit().putInt(KEY_WATER_ML, min(4000, current + amountMl)).apply()
+        prefs.edit().putInt(KEY_WATER_ML, min(4000, current + amountMl)).commit()
         syncUserToRoom(refreshCaloriePlan = false)
     }
 

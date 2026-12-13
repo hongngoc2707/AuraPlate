@@ -158,14 +158,19 @@ object LinhDataStore {
         return entity.toCatalogItem()
     }
 
+    private fun currentEmail(context: Context): String =
+        AppPreferences(context).activeUserEmail()
+
     fun saveMeal(context: Context, date: String, type: String, items: Map<String, Int>) {
         val db = AuraPlateDatabase.getInstance(context)
         val mealDao = db.mealLogDao()
+        val email = currentEmail(context)
         items.forEach { (id, quantity) ->
             val f = foodById(context, id) ?: return@forEach
             if (quantity > 0) {
                 mealDao.insert(
                     MealLogEntity(
+                        userEmail = email,
                         date = date,
                         mealType = type,
                         foodId = id,
@@ -178,9 +183,9 @@ object LinhDataStore {
         }
     }
 
-    /** Tất cả bữa đã lưu trong Room Database, dùng tổng hợp tuần/tháng và báo cáo tiến độ. */
+    /** Tất cả bữa đã lưu trong Room Database theo tài khoản hiện tại, dùng tổng hợp tuần/tháng và báo cáo tiến độ. */
     fun allMeals(context: Context): List<LinhMeal> =
-        AuraPlateDatabase.getInstance(context).mealLogDao().getAll().map { entity ->
+        AuraPlateDatabase.getInstance(context).mealLogDao().getAllForUser(currentEmail(context)).map { entity ->
             LinhMeal(
                 date = entity.date,
                 mealType = entity.mealType,
@@ -191,9 +196,9 @@ object LinhDataStore {
             )
         }
 
-    /** Nhật ký ăn uống trong Room Database cho một ngày được chọn. */
+    /** Nhật ký ăn uống trong Room Database theo tài khoản hiện tại cho một ngày được chọn. */
     fun mealsFor(context: Context, date: String): List<LinhMeal> =
-        AuraPlateDatabase.getInstance(context).mealLogDao().getByDate(date).map { entity ->
+        AuraPlateDatabase.getInstance(context).mealLogDao().getByUserAndDate(currentEmail(context), date).map { entity ->
             LinhMeal(
                 date = entity.date,
                 mealType = entity.mealType,
@@ -209,6 +214,7 @@ object LinhDataStore {
         val met = metForActivity(context, exercise.name)
         db.exerciseLogDao().insert(
             ExerciseLogEntity(
+                userEmail = currentEmail(context),
                 date = exercise.date,
                 activityName = exercise.name,
                 minutes = exercise.minutes,
@@ -219,9 +225,9 @@ object LinhDataStore {
         )
     }
 
-    /** Tất cả buổi vận động đã lưu trong Room Database, dùng tổng hợp tuần/tháng. */
+    /** Tất cả buổi vận động đã lưu trong Room Database theo tài khoản hiện tại, dùng tổng hợp tuần/tháng. */
     fun allExercises(context: Context): List<LinhExercise> =
-        AuraPlateDatabase.getInstance(context).exerciseLogDao().getAll().map { entity ->
+        AuraPlateDatabase.getInstance(context).exerciseLogDao().getAllForUser(currentEmail(context)).map { entity ->
             LinhExercise(
                 date = entity.date,
                 name = entity.activityName,
@@ -232,9 +238,9 @@ object LinhDataStore {
             )
         }
 
-    /** Nhật ký vận động trong Room Database cho một ngày được chọn. */
+    /** Nhật ký vận động trong Room Database theo tài khoản hiện tại cho một ngày được chọn. */
     fun exercisesFor(context: Context, date: String): List<LinhExercise> =
-        AuraPlateDatabase.getInstance(context).exerciseLogDao().getByDate(date).map { entity ->
+        AuraPlateDatabase.getInstance(context).exerciseLogDao().getByUserAndDate(currentEmail(context), date).map { entity ->
             LinhExercise(
                 date = entity.date,
                 name = entity.activityName,

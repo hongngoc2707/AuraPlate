@@ -91,8 +91,11 @@ interface MealLogDao {
     @Query("SELECT * FROM meal_logs ORDER BY id ASC")
     fun getAll(): List<MealLogEntity>
 
-    @Query("SELECT * FROM meal_logs WHERE date = :date ORDER BY id ASC")
-    fun getByDate(date: String): List<MealLogEntity>
+    @Query("SELECT * FROM meal_logs WHERE user_email = :userEmail ORDER BY id ASC")
+    fun getAllForUser(userEmail: String): List<MealLogEntity>
+
+    @Query("SELECT * FROM meal_logs WHERE user_email = :userEmail AND date = :date ORDER BY id ASC")
+    fun getByUserAndDate(userEmail: String, date: String): List<MealLogEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(meal: MealLogEntity): Long
@@ -112,8 +115,11 @@ interface ExerciseLogDao {
     @Query("SELECT * FROM exercise_logs ORDER BY id ASC")
     fun getAll(): List<ExerciseLogEntity>
 
-    @Query("SELECT * FROM exercise_logs WHERE date = :date ORDER BY id ASC")
-    fun getByDate(date: String): List<ExerciseLogEntity>
+    @Query("SELECT * FROM exercise_logs WHERE user_email = :userEmail ORDER BY id ASC")
+    fun getAllForUser(userEmail: String): List<ExerciseLogEntity>
+
+    @Query("SELECT * FROM exercise_logs WHERE user_email = :userEmail AND date = :date ORDER BY id ASC")
+    fun getByUserAndDate(userEmail: String, date: String): List<ExerciseLogEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(exercise: ExerciseLogEntity): Long
@@ -133,8 +139,11 @@ interface WeightRecordDao {
     @Query("SELECT * FROM weight_records ORDER BY id ASC")
     fun getAll(): List<WeightRecordEntity>
 
-    @Query("SELECT COUNT(*) FROM weight_records WHERE date = :date")
-    fun countByDate(date: String): Int
+    @Query("SELECT * FROM weight_records WHERE user_email = :userEmail ORDER BY id ASC")
+    fun getAllForUser(userEmail: String): List<WeightRecordEntity>
+
+    @Query("SELECT COUNT(*) FROM weight_records WHERE user_email = :userEmail AND date = :date")
+    fun countByUserAndDate(userEmail: String, date: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(record: WeightRecordEntity): Long

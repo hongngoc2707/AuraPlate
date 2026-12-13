@@ -5,13 +5,17 @@ import com.example.auraplate.data.local.room.AuraPlateDatabase
 import com.example.auraplate.data.local.room.WeightRecordEntity
 import com.example.auraplate.data.model.WeightRecord
 
-/** Lịch sử cân nặng thực sự đã nhập, lưu trực tiếp trong bảng weight_records của Room Database. */
+/** Lịch sử cân nặng tách riêng theo từng tài khoản (user_email) trong bảng weight_records của Room Database. */
 object WeightHistoryStore {
 
+    private fun currentEmail(context: Context): String =
+        AppPreferences(context).activeUserEmail()
+
     fun getRecords(context: Context): List<WeightRecord> {
+        val email = currentEmail(context)
         return AuraPlateDatabase.getInstance(context)
             .weightRecordDao()
-            .getAll()
+            .getAllForUser(email)
             .filter { it.weightKg > 0f }
             .map { entity ->
                 WeightRecord(
@@ -25,10 +29,12 @@ object WeightHistoryStore {
 
     fun addRecord(context: Context, record: WeightRecord) {
         if (record.weightKg <= 0f) return
+        val email = currentEmail(context)
         AuraPlateDatabase.getInstance(context)
             .weightRecordDao()
             .insert(
                 WeightRecordEntity(
+                    userEmail = email,
                     date = record.date,
                     weightKg = record.weightKg,
                     bmi = record.bmi,
@@ -37,10 +43,11 @@ object WeightHistoryStore {
             )
     }
 
-    /** Không thêm lại dữ liệu khởi đầu khi cùng ngày đã có bản ghi. */
+    /** Không thêm lại dữ liệu khởi đầu khi cùng tài khoản và cùng ngày đã có bản ghi. */
     fun addRecordIfDateAbsent(context: Context, record: WeightRecord) {
+        val email = currentEmail(context)
         val dao = AuraPlateDatabase.getInstance(context).weightRecordDao()
-        if (dao.countByDate(record.date) == 0) {
+        if (dao.countByUserAndDate(email, record.date) == 0) {
             addRecord(context, record)
         }
     }

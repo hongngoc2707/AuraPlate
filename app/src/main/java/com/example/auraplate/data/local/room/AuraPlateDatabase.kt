@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.auraplate.data.model.CaloriePlan
 import com.example.auraplate.data.model.User
 import com.example.auraplate.utils.BmiCalculator
@@ -24,7 +26,7 @@ import kotlin.math.roundToInt
         ExerciseLogEntity::class,
         WeightRecordEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AuraPlateDatabase : RoomDatabase() {
@@ -41,6 +43,23 @@ abstract class AuraPlateDatabase : RoomDatabase() {
         private const val MIGRATION_PREF = "auraplate_room_meta"
         private const val KEY_LEGACY_MIGRATED = "legacy_prefs_migrated_v1"
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE meal_logs ADD COLUMN user_email TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE exercise_logs ADD COLUMN user_email TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE weight_records ADD COLUMN user_email TEXT NOT NULL DEFAULT ''")
+                // Gan cac ban ghi cu (v1) cho tai khoan da co san dau tien trong bang users (neu co)
+                val fallbackEmail = db.query("SELECT email FROM users ORDER BY updated_at ASC LIMIT 1").use { c ->
+                    if (c.moveToFirst()) c.getString(0).orEmpty() else ""
+                }
+                if (fallbackEmail.isNotBlank()) {
+                    db.execSQL("UPDATE meal_logs SET user_email = ? WHERE user_email = ''", arrayOf(fallbackEmail))
+                    db.execSQL("UPDATE exercise_logs SET user_email = ? WHERE user_email = ''", arrayOf(fallbackEmail))
+                    db.execSQL("UPDATE weight_records SET user_email = ? WHERE user_email = ''", arrayOf(fallbackEmail))
+                }
+            }
+        }
+
         @Volatile
         private var INSTANCE: AuraPlateDatabase? = null
 
@@ -55,6 +74,7 @@ abstract class AuraPlateDatabase : RoomDatabase() {
                     AuraPlateDatabase::class.java,
                     DATABASE_NAME
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .allowMainThreadQueries()
                     .fallbackToDestructiveMigration(true)
                     .build()
@@ -63,7 +83,7 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             if (!seededInProcess) {
                 synchronized(this) {
                     if (!seededInProcess) {
-                        ensureSeeded(appContext, db)
+                        ensureSeeded(db)
                         migrateLegacyPrefsOnce(appContext, db)
                         ensureInitialCaloriePlan(appContext, db)
                         seededInProcess = true
@@ -138,7 +158,7 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             ActivityEntity("table_tennis", "Bóng bàn", "Thể thao", 4.0, false)
         )
 
-        private fun ensureSeeded(context: Context, db: AuraPlateDatabase) {
+        private fun ensureSeeded(db: AuraPlateDatabase) {
             if (db.foodDao().count() < DEFAULT_FOODS.size) {
                 db.foodDao().upsertAll(DEFAULT_FOODS)
             }
@@ -151,66 +171,11 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             val meta = context.getSharedPreferences(MIGRATION_PREF, Context.MODE_PRIVATE)
             if (meta.getBoolean(KEY_LEGACY_MIGRATED, false)) return
 
-            // Migrate legacy meals & exercises from auraplate_linh_demo
-            val legacyLinh = context.getSharedPreferences("auraplate_linh_demo", Context.MODE_PRIVATE)
-            if (db.mealLogDao().count() == 0) {
-                val mealsRaw = legacyLinh.getString("meals", "[]") ?: "[]"
-                val arr = try { JSONArray(mealsRaw) } catch (_: Exception) { JSONArray() }
-                val entities = (0 until arr.length()).mapNotNull { i ->
-                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    MealLogEntity(
-                        date = o.optString("date"),
-                        mealType = o.optString("type"),
-                        foodId = o.optString("foodId"),
-                        foodName = o.optString("name"),
-                        quantity = o.optInt("quantity", 1),
-                        kcal = o.optInt("kcal", 0)
-                    )
-                }
-                if (entities.isNotEmpty()) db.mealLogDao().insertAll(entities)
-            }
-            if (db.exerciseLogDao().count() == 0) {
-                val exRaw = legacyLinh.getString("exercises", "[]") ?: "[]"
-                val arr = try { JSONArray(exRaw) } catch (_: Exception) { JSONArray() }
-                val entities = (0 until arr.length()).mapNotNull { i ->
-                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    val name = o.optString("name")
-                    val met = db.activityDao().getByName(name)?.metValue ?: 5.0
-                    ExerciseLogEntity(
-                        date = o.optString("date"),
-                        activityName = name,
-                        minutes = o.optInt("minutes", 0),
-                        intensity = o.optString("intensity", "Vừa"),
-                        metValue = met,
-                        kcal = o.optInt("kcal", 0)
-                    )
-                }
-                if (entities.isNotEmpty()) db.exerciseLogDao().insertAll(entities)
-            }
-
-            // Migrate legacy weight records from auraplate_weight_history_v2
-            if (db.weightRecordDao().count() == 0) {
-                val weightRaw = context.getSharedPreferences("auraplate_weight_history_v2", Context.MODE_PRIVATE)
-                    .getString("records", "[]") ?: "[]"
-                val arr = try { JSONArray(weightRaw) } catch (_: Exception) { JSONArray() }
-                val entities = (0 until arr.length()).mapNotNull { i ->
-                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    val w = o.optDouble("weight", 0.0).toFloat()
-                    if (w <= 0f) return@mapNotNull null
-                    WeightRecordEntity(
-                        date = o.optString("date", ""),
-                        weightKg = w,
-                        bmi = o.optDouble("bmi", 0.0).toFloat(),
-                        note = o.optString("note", "")
-                    )
-                }
-                if (entities.isNotEmpty()) db.weightRecordDao().insertAll(entities)
-            }
-
-            // Migrate legacy registered user from AuraPlatePrefs
             val legacyUserPrefs = context.getSharedPreferences("AuraPlatePrefs", Context.MODE_PRIVATE)
             val regEmail = legacyUserPrefs.getString("registered_email", "").orEmpty()
+                .trim().lowercase(Locale.ROOT)
             val regHash = legacyUserPrefs.getString("registered_password_hash", "").orEmpty()
+
             if (regEmail.isNotBlank() && db.userDao().getByEmail(regEmail) == null) {
                 db.userDao().upsert(
                     UserEntity(
@@ -235,6 +200,65 @@ abstract class AuraPlateDatabase : RoomDatabase() {
                 )
             }
 
+            // Migrate legacy meals & exercises from auraplate_linh_demo scoped to regEmail
+            val legacyLinh = context.getSharedPreferences("auraplate_linh_demo", Context.MODE_PRIVATE)
+            if (db.mealLogDao().count() == 0) {
+                val mealsRaw = legacyLinh.getString("meals", "[]") ?: "[]"
+                val arr = try { JSONArray(mealsRaw) } catch (_: Exception) { JSONArray() }
+                val entities = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    MealLogEntity(
+                        userEmail = regEmail,
+                        date = o.optString("date"),
+                        mealType = o.optString("type"),
+                        foodId = o.optString("foodId"),
+                        foodName = o.optString("name"),
+                        quantity = o.optInt("quantity", 1),
+                        kcal = o.optInt("kcal", 0)
+                    )
+                }
+                if (entities.isNotEmpty()) db.mealLogDao().insertAll(entities)
+            }
+            if (db.exerciseLogDao().count() == 0) {
+                val exRaw = legacyLinh.getString("exercises", "[]") ?: "[]"
+                val arr = try { JSONArray(exRaw) } catch (_: Exception) { JSONArray() }
+                val entities = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val name = o.optString("name")
+                    val met = db.activityDao().getByName(name)?.metValue ?: 5.0
+                    ExerciseLogEntity(
+                        userEmail = regEmail,
+                        date = o.optString("date"),
+                        activityName = name,
+                        minutes = o.optInt("minutes", 0),
+                        intensity = o.optString("intensity", "Vừa"),
+                        metValue = met,
+                        kcal = o.optInt("kcal", 0)
+                    )
+                }
+                if (entities.isNotEmpty()) db.exerciseLogDao().insertAll(entities)
+            }
+
+            // Migrate legacy weight records from auraplate_weight_history_v2 scoped to regEmail
+            if (db.weightRecordDao().count() == 0) {
+                val weightRaw = context.getSharedPreferences("auraplate_weight_history_v2", Context.MODE_PRIVATE)
+                    .getString("records", "[]") ?: "[]"
+                val arr = try { JSONArray(weightRaw) } catch (_: Exception) { JSONArray() }
+                val entities = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val w = o.optDouble("weight", 0.0).toFloat()
+                    if (w <= 0f) return@mapNotNull null
+                    WeightRecordEntity(
+                        userEmail = regEmail,
+                        date = o.optString("date", ""),
+                        weightKg = w,
+                        bmi = o.optDouble("bmi", 0.0).toFloat(),
+                        note = o.optString("note", "")
+                    )
+                }
+                if (entities.isNotEmpty()) db.weightRecordDao().insertAll(entities)
+            }
+
             meta.edit().putBoolean(KEY_LEGACY_MIGRATED, true).apply()
         }
 
@@ -253,7 +277,7 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             val activityLevel = prefs.getString("user_activity_level", "Vận động nhẹ") ?: "Vận động nhẹ"
             val goalType = prefs.getString("goal_type", "Giảm cân") ?: "Giảm cân"
             val plan = computeCaloriePlan(user, activityLevel, goalType)
-            db.caloriePlanDao().insert(plan.toEntity(user.email))
+            db.caloriePlanDao().insert(plan.toEntity(user.email.trim().lowercase(Locale.ROOT)))
         }
 
         fun normalizeSearch(input: String): String {
@@ -367,8 +391,13 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             goalType: String
         ): CaloriePlan {
             val db = getInstance(context)
+            val normalizedEmail = user.email.trim().lowercase(Locale.ROOT)
             val computed = computeCaloriePlan(user, activityLevel, goalType)
-            val latest = db.caloriePlanDao().getLatest()
+            val latest = if (normalizedEmail.isNotBlank()) {
+                db.caloriePlanDao().getLatestForEmail(normalizedEmail)
+            } else {
+                db.caloriePlanDao().getLatest()
+            }
             val unchanged = latest != null &&
                 latest.weightKg == computed.weightKg &&
                 latest.heightCm == computed.heightCm &&
@@ -379,10 +408,10 @@ abstract class AuraPlateDatabase : RoomDatabase() {
                 latest.targetWeightKg == computed.targetWeightKg &&
                 latest.dailyCalorieTarget == computed.dailyCalorieTarget &&
                 latest.dailyBurnTarget == computed.dailyBurnTarget
-            if (unchanged && latest != null) {
+            if (unchanged) {
                 return latest.toModel()
             }
-            val newId = db.caloriePlanDao().insert(computed.toEntity(user.email))
+            val newId = db.caloriePlanDao().insert(computed.toEntity(normalizedEmail))
             return computed.copy(id = newId)
         }
 
