@@ -39,12 +39,7 @@ class LoginActivity : AppCompatActivity() {
         binding.btnLogin.setOnClickListener { performLogin() }
 
         binding.btnSkipDemo.setOnClickListener {
-            // Dùng thử giao diện không yêu cầu hồ sơ, chỉ hiển thị dữ liệu trống.
-            preferences.isLoggedIn = true
-            val intent = Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            }
-            startActivity(intent)
+            Toast.makeText(this, "Vui lòng đăng ký, điền thông tin và đăng nhập để sử dụng ứng dụng", Toast.LENGTH_LONG).show()
         }
 
         binding.tvGoToRegister.setOnClickListener {
@@ -93,24 +88,36 @@ class LoginActivity : AppCompatActivity() {
             return
         }
 
-        val user = preferences.getUser()
-        user.email = email
-        preferences.saveUser(user)
+        if (!preferences.hasRegisteredAccount() || !preferences.isEmailRegistered(email)) {
+            binding.edtEmail.error = "Tài khoản chưa được đăng ký"
+            binding.edtEmail.requestFocus()
+            Toast.makeText(this, "Tài khoản chưa tồn tại. Vui lòng đăng ký trước!", Toast.LENGTH_LONG).show()
+            return
+        }
 
-        // Bản báo cáo lần 1 dùng đăng nhập demo cục bộ, chưa có máy chủ xác thực.
-        if (preferences.hasSavedProfile()) {
-            preferences.isLoggedIn = true
-            Toast.makeText(this, "Chào mừng ${user.name}!", Toast.LENGTH_SHORT).show()
-            val intent = Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            }
-            startActivity(intent)
-        } else {
-            // Chưa có hồ sơ: hướng người dùng nhập tuổi, chiều cao, cân nặng.
+        if (!preferences.verifyCredentials(email, password)) {
+            binding.edtPassword.error = "Mật khẩu không chính xác"
+            binding.edtPassword.requestFocus()
+            Toast.makeText(this, "Email hoặc mật khẩu không chính xác", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!preferences.hasSavedProfile()) {
+            Toast.makeText(this, "Vui lòng hoàn tất thiết lập hồ sơ trước khi đăng nhập", Toast.LENGTH_LONG).show()
             val intent = Intent(this, SetupProfileActivity::class.java).apply {
                 putExtra(SetupProfileActivity.EXTRA_FROM_REGISTER, false)
             }
             startActivity(intent)
+            return
         }
+
+        val user = preferences.getUser()
+        preferences.isLoggedIn = true
+        Toast.makeText(this, "Đăng nhập thành công! Chào mừng ${user.name}!", Toast.LENGTH_SHORT).show()
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        startActivity(intent)
+        finish()
     }
 }
