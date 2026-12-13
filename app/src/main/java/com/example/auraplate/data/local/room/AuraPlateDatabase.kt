@@ -110,32 +110,32 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             FoodEntity("salmon", "Cá hồi", "Đạm", 208, 20.4f, 0.0f, 13.4f, "100 g", "🐟", "salmon", true),
             FoodEntity("apple", "Táo", "Trái cây", 52, 0.3f, 13.8f, 0.2f, "100 g", "🍎", "apple", true),
             FoodEntity("banana", "Chuối", "Trái cây", 89, 1.1f, 22.8f, 0.3f, "100 g", "🍌", "banana", true),
-            FoodEntity("oat", "Yến mạch đã nấu", "Món chính", 71, 2.5f, 12.0f, 1.5f, "100 g", "🥣", "food_bowl", true),
+            FoodEntity("oat", "Yến mạch đã nấu", "Món chính", 71, 2.5f, 12.0f, 1.5f, "100 g", "🥣", "oat", true),
             FoodEntity("yogurt", "Sữa chua", "Đồ uống", 60, 3.5f, 7.0f, 1.8f, "100 g", "🥛", "yogurt", true),
-            // 23 món Việt & thực phẩm lành mạnh bổ sung (tổng 36 món)
-            FoodEntity("brown_rice", "Cơm gạo lứt", "Món chính", 112, 2.6f, 23.5f, 0.9f, "100 g", "🍚", "rice", true),
-            FoodEntity("pho_bo", "Phở bò tái", "Món chính", 430, 25.0f, 52.0f, 12.0f, "1 tô", "🍜", "food_bowl", true),
-            FoodEntity("bun_cha", "Bún chả Hà Nội", "Món chính", 480, 24.0f, 56.0f, 17.0f, "1 phần", "🍜", "food_bowl", false),
-            FoodEntity("com_tam", "Cơm tấm sườn nướng", "Món chính", 620, 30.0f, 74.0f, 22.0f, "1 đĩa", "🍛", "rice", true),
-            FoodEntity("banh_mi_trung", "Bánh mì ốp la", "Món chính", 380, 16.0f, 46.0f, 14.0f, "1 ổ", "🥖", "bread", true),
-            FoodEntity("xoi_ga", "Xôi gà xé", "Món chính", 410, 21.0f, 58.0f, 10.0f, "1 gói", "🍚", "food_bowl", false),
-            FoodEntity("chao_ga", "Cháo gà nấm", "Món chính", 220, 16.0f, 28.0f, 4.5f, "1 tô", "🥣", "food_bowl", false),
-            FoodEntity("beef_lean", "Thịt bò nạc áp chảo", "Đạm", 185, 26.0f, 0.0f, 8.5f, "100 g", "🥩", "chicken", true),
-            FoodEntity("shrimp", "Tôm hấp", "Đạm", 99, 24.0f, 0.2f, 0.3f, "100 g", "🦐", "salmon", true),
-            FoodEntity("tofu", "Đậu phụ hấp", "Đạm", 76, 8.0f, 1.9f, 4.8f, "100 g", "🧈", "food_bowl", false),
-            FoodEntity("pork_lean", "Thịt heo nạc luộc", "Đạm", 143, 26.0f, 0.0f, 3.5f, "100 g", "🍖", "chicken", false),
-            FoodEntity("mackerel", "Cá thu sốt cà", "Đạm", 205, 19.0f, 3.5f, 13.0f, "100 g", "🐟", "salmon", false),
+            // 23 món Việt & thực phẩm lành mạnh bổ sung (tổng 36 món — mỗi món 1 ảnh riêng)
+            FoodEntity("brown_rice", "Cơm gạo lứt", "Món chính", 112, 2.6f, 23.5f, 0.9f, "100 g", "🍚", "brown_rice", true),
+            FoodEntity("pho_bo", "Phở bò tái", "Món chính", 430, 25.0f, 52.0f, 12.0f, "1 tô", "🍜", "pho_bo", true),
+            FoodEntity("bun_cha", "Bún chả Hà Nội", "Món chính", 480, 24.0f, 56.0f, 17.0f, "1 phần", "🍜", "bun_cha", false),
+            FoodEntity("com_tam", "Cơm tấm sườn nướng", "Món chính", 620, 30.0f, 74.0f, 22.0f, "1 đĩa", "🍛", "com_tam", true),
+            FoodEntity("banh_mi_trung", "Bánh mì ốp la", "Món chính", 380, 16.0f, 46.0f, 14.0f, "1 ổ", "🥖", "banh_mi_trung", true),
+            FoodEntity("xoi_ga", "Xôi gà xé", "Món chính", 410, 21.0f, 58.0f, 10.0f, "1 gói", "🍚", "xoi_ga", false),
+            FoodEntity("chao_ga", "Cháo gà nấm", "Món chính", 220, 16.0f, 28.0f, 4.5f, "1 tô", "🥣", "chao_ga", false),
+            FoodEntity("beef_lean", "Thịt bò nạc áp chảo", "Đạm", 185, 26.0f, 0.0f, 8.5f, "100 g", "🥩", "beef_lean", true),
+            FoodEntity("shrimp", "Tôm hấp", "Đạm", 99, 24.0f, 0.2f, 0.3f, "100 g", "🦐", "shrimp", true),
+            FoodEntity("tofu", "Đậu phụ hấp", "Đạm", 76, 8.0f, 1.9f, 4.8f, "100 g", "🧈", "tofu", false),
+            FoodEntity("pork_lean", "Thịt heo nạc luộc", "Đạm", 143, 26.0f, 0.0f, 3.5f, "100 g", "🍖", "pork_lean", false),
+            FoodEntity("mackerel", "Cá thu sốt cà", "Đạm", 205, 19.0f, 3.5f, 13.0f, "100 g", "🐟", "mackerel", false),
             FoodEntity("salad_mix", "Salad rau trộn", "Rau củ", 65, 2.2f, 7.5f, 3.0f, "1 đĩa", "🥗", "salad", true),
-            FoodEntity("morning_glory", "Rau muống luộc", "Rau củ", 25, 2.6f, 3.1f, 0.2f, "100 g", "🥬", "broccoli", false),
-            FoodEntity("cucumber", "Dưa leo", "Rau củ", 16, 0.7f, 3.6f, 0.1f, "100 g", "🥒", "salad", false),
-            FoodEntity("tomato", "Cà chua bi", "Rau củ", 18, 0.9f, 3.9f, 0.2f, "100 g", "🍅", "salad", false),
-            FoodEntity("watermelon", "Dưa hấu", "Trái cây", 30, 0.6f, 7.6f, 0.2f, "100 g", "🍉", "apple", false),
-            FoodEntity("orange", "Cam tươi", "Trái cây", 47, 0.9f, 11.8f, 0.1f, "100 g", "🍊", "apple", false),
-            FoodEntity("dragon_fruit", "Thanh long", "Trái cây", 50, 1.1f, 11.0f, 0.4f, "100 g", "🍈", "apple", false),
-            FoodEntity("soy_milk", "Sữa đậu nành không đường", "Đồ uống", 45, 3.3f, 3.0f, 1.8f, "100 ml", "🥛", "milk", false),
-            FoodEntity("black_coffee", "Cà phê đen không đường", "Đồ uống", 5, 0.3f, 0.0f, 0.0f, "1 ly", "☕", "milk", false),
-            FoodEntity("almonds", "Hạt hạnh nhân rang", "Ăn nhẹ", 170, 6.0f, 6.0f, 15.0f, "30 g", "🥜", "avocado", true),
-            FoodEntity("granola", "Granola ngũ cốc", "Ăn nhẹ", 145, 4.2f, 20.0f, 5.5f, "30 g", "🥣", "food_bowl", false)
+            FoodEntity("morning_glory", "Rau muống luộc", "Rau củ", 25, 2.6f, 3.1f, 0.2f, "100 g", "🥬", "morning_glory", false),
+            FoodEntity("cucumber", "Dưa leo", "Rau củ", 16, 0.7f, 3.6f, 0.1f, "100 g", "🥒", "cucumber", false),
+            FoodEntity("tomato", "Cà chua bi", "Rau củ", 18, 0.9f, 3.9f, 0.2f, "100 g", "🍅", "tomato", false),
+            FoodEntity("watermelon", "Dưa hấu", "Trái cây", 30, 0.6f, 7.6f, 0.2f, "100 g", "🍉", "watermelon", false),
+            FoodEntity("orange", "Cam tươi", "Trái cây", 47, 0.9f, 11.8f, 0.1f, "100 g", "🍊", "orange", false),
+            FoodEntity("dragon_fruit", "Thanh long", "Trái cây", 50, 1.1f, 11.0f, 0.4f, "100 g", "🍈", "dragon_fruit", false),
+            FoodEntity("soy_milk", "Sữa đậu nành không đường", "Đồ uống", 45, 3.3f, 3.0f, 1.8f, "100 ml", "🥛", "soy_milk", false),
+            FoodEntity("black_coffee", "Cà phê đen không đường", "Đồ uống", 5, 0.3f, 0.0f, 0.0f, "1 ly", "☕", "black_coffee", false),
+            FoodEntity("almonds", "Hạt hạnh nhân rang", "Ăn nhẹ", 170, 6.0f, 6.0f, 15.0f, "30 g", "🥜", "almonds", true),
+            FoodEntity("granola", "Granola ngũ cốc", "Ăn nhẹ", 145, 4.2f, 20.0f, 5.5f, "30 g", "🥣", "granola", false)
         )
 
         val DEFAULT_ACTIVITIES: List<ActivityEntity> = listOf(
@@ -159,7 +159,7 @@ abstract class AuraPlateDatabase : RoomDatabase() {
         )
 
         private fun ensureSeeded(db: AuraPlateDatabase) {
-            if (db.foodDao().count() < DEFAULT_FOODS.size) {
+            if (db.foodDao().count() < DEFAULT_FOODS.size || db.foodDao().getById("pho_bo")?.imageKey != "pho_bo") {
                 db.foodDao().upsertAll(DEFAULT_FOODS)
             }
             if (db.activityDao().count() < DEFAULT_ACTIVITIES.size) {

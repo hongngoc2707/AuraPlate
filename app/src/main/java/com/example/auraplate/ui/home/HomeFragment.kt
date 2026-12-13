@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import com.example.auraplate.MainActivity
+import com.example.auraplate.R
 import com.example.auraplate.data.local.AppPreferences
 import com.example.auraplate.databinding.FragmentHomeBinding
 import com.example.auraplate.ui.food.AddFoodActivity
@@ -73,12 +74,18 @@ class HomeFragment : Fragment() {
             ?: "Chưa có bữa ăn nào"
         binding.tvLatestFoodKcal.text = recentMeal?.let { "${it.kcal} kcal · ${it.quantity} khẩu phần" }
             ?: "-- kcal"
+        binding.ivLatestFoodIcon.setImageResource(
+            recentMeal?.let { LinhDataStore.foodImage(it.foodId) } ?: R.drawable.ap_meal_recent
+        )
 
         val recentActivity = loggedExercises.lastOrNull()
         binding.tvLatestExercise.text = recentActivity?.let { "${it.name} · ${it.minutes} phút" }
             ?: "Chưa có hoạt động"
         binding.tvLatestExerciseKcal.text = recentActivity?.let { "${it.kcal} kcal tiêu hao" }
             ?: "-- kcal"
+        binding.ivLatestExerciseIcon.setImageResource(
+            recentActivity?.let { LinhDataStore.activityImage(it.name) } ?: R.drawable.ap_fitness_icon
+        )
     }
 
     override fun onResume() {

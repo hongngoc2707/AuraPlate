@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -111,8 +112,19 @@ class AddExerciseActivity : AppCompatActivity() {
                 if (id == selectedTile) R.drawable.bg_fgm_selected else R.drawable.bg_fgm_card
             )
         }
+        val isOther = selectedTile == R.id.exerciseCardOther
         findViewById<TextView>(R.id.exerciseCardOtherLabel).text =
-            if (selectedTile == R.id.exerciseCardOther) selectedName.take(12) else "Khác"
+            if (isOther) selectedName.take(12) else "Khác"
+        val otherIcon = findViewById<ImageView>(R.id.exerciseCardOtherIcon)
+        val otherDots = findViewById<View>(R.id.exerciseCardOtherDots)
+        if (isOther) {
+            otherIcon.setImageResource(LinhDataStore.activityImage(selectedName))
+            otherIcon.visibility = View.VISIBLE
+            otherDots.visibility = View.GONE
+        } else {
+            otherIcon.visibility = View.GONE
+            otherDots.visibility = View.VISIBLE
+        }
     }
 
     private fun selectedMinutes(): Int {
