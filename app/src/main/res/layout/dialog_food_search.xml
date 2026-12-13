@@ -53,18 +53,30 @@
         android:textColor="#1F3D2E"
         android:textColorHint="#96A69A"
         android:textSize="14sp" />
-    <TextView
+    <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="10dp"
+        android:layout_marginTop="10dp"
+        android:scrollbars="none">
+      <LinearLayout
+          android:id="@+id/foodDialogCategories"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal" />
+    </HorizontalScrollView>
+    <TextView
+        android:id="@+id/foodDialogCount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="8dp"
         android:text="Gợi ý món ăn · Bấm (+) để thêm"
         android:textColor="#668471"
         android:textSize="13sp" />
     <!-- Các dòng thực phẩm do FoodSearchDialog.kt tạo theo từ khóa -->
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="370dp"
+        android:layout_height="340dp"
         android:fillViewport="true"
         android:scrollbars="none">
       <LinearLayout

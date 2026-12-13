@@ -1,27 +1,28 @@
 package com.example.auraplate.ui.food
 
-import android.graphics.Color
 import android.content.res.Resources
+import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.widget.LinearLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.auraplate.R
 import com.example.auraplate.ui.dialog.FoodSearchDialog
 import com.example.auraplate.ui.linh.LinhDataStore
-import com.example.auraplate.ui.linh.LinhFood
 import com.example.auraplate.utils.applySystemBars
+import java.util.Locale
 
-/** 08_ThemMonAn: chọn bữa, tìm món, thêm / giảm / xóa khẩu phần và lưu. */
+/** 08_ThemMonAn: chọn bữa, tìm món từ Room Database, thêm / giảm / xóa khẩu phần và lưu. */
 class AddFoodActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_MEAL_TYPE = "meal_type"
         const val EXTRA_DATE = "meal_date"
     }
+
     private val quantities = linkedMapOf<String, Int>()
     private var mealType = LinhDataStore.BREAKFAST
     private var date = LinhDataStore.todayKey()
@@ -44,6 +45,8 @@ class AddFoodActivity : AppCompatActivity() {
         buttons.forEach { (id, type, _) ->
             findViewById<View>(id).setOnClickListener { mealType = type; refreshMealTabs() }
         }
+        val totalFoods = LinhDataStore.foods(this).size
+        findViewById<TextView>(R.id.foodOpenSearch).text = "⌕  Tìm trong $totalFoods món ăn ..."
         findViewById<View>(R.id.foodOpenSearch).setOnClickListener {
             FoodSearchDialog().show(supportFragmentManager, "food_search")
         }
@@ -81,10 +84,11 @@ class AddFoodActivity : AppCompatActivity() {
     }
 
     private fun addFood(id: String) {
-        if (LinhDataStore.foodById(id) == null) return
+        if (LinhDataStore.foodById(this, id) == null) return
         quantities[id] = (quantities[id] ?: 0) + 1
         renderSelectedFoods()
     }
+
     private fun changeQuantity(id: String, delta: Int) {
         val next = (quantities[id] ?: 0) + delta
         if (next <= 0) quantities.remove(id) else quantities[id] = next
@@ -95,43 +99,63 @@ class AddFoodActivity : AppCompatActivity() {
         val container = findViewById<LinearLayout>(R.id.foodSelectedContainer)
         container.removeAllViews()
         if (quantities.isEmpty()) {
-            container.addView(makeLabel("Chưa chọn món nào. Nhấn (+) hoặc tìm món ăn.", 13, false,
-                "#819588").apply { gravity = Gravity.CENTER; setPadding(4.dp(), 25.dp(), 4.dp(), 25.dp()) })
+            container.addView(makeLabel(
+                "Chưa chọn món nào. Nhấn (+) hoặc tìm món ăn.", 13, false, "#819588"
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(4.dp(), 25.dp(), 4.dp(), 25.dp())
+            })
         }
+        var totalKcal = 0
         quantities.forEach { (id, qty) ->
-            val food = LinhDataStore.foodById(id) ?: return@forEach
+            val food = LinhDataStore.foodById(this, id) ?: return@forEach
+            totalKcal += food.kcal * qty
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(6.dp(), 9.dp(), 6.dp(), 9.dp())
             }
             row.addView(ImageView(this).apply {
-                setImageResource(LinhDataStore.foodImage(food.id))
+                setImageResource(LinhDataStore.foodImage(food.imageKey))
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = food.name
             }, LinearLayout.LayoutParams(45.dp(), 45.dp()))
-            val name = makeLabel(" ${food.name}\n ${food.kcal * qty} kcal / $qty phần", 13, true)
+
+            val macroLine = String.format(
+                Locale("vi", "VN"),
+                "P %.0fg · C %.0fg · F %.0fg",
+                food.proteinG * qty, food.carbsG * qty, food.fatG * qty
+            )
+            val name = makeLabel(
+                " ${food.name}\n ${food.kcal * qty} kcal / $qty phần · $macroLine",
+                12,
+                true
+            )
             row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(actionText("−") { changeQuantity(id, -1) })
-            row.addView(makeLabel("$qty", 13, true).apply { gravity = Gravity.CENTER },
-                LinearLayout.LayoutParams(26.dp(), 40.dp()))
+            row.addView(
+                makeLabel("$qty", 13, true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(26.dp(), 40.dp())
+            )
             row.addView(actionText("+") { changeQuantity(id, 1) })
             row.addView(actionText("✕") { quantities.remove(id); renderSelectedFoods() })
             container.addView(row)
-            container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#EDF3EE")) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1.dp()))
+            container.addView(
+                View(this).apply { setBackgroundColor(Color.parseColor("#EDF3EE")) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1.dp())
+            )
         }
-        val kcal = quantities.entries.sumOf { (id, qty) ->
-            (LinhDataStore.foodById(id)?.kcal ?: 0) * qty
-        }
-        findViewById<TextView>(R.id.foodTotalKcal).text = "$kcal kcal"
+        findViewById<TextView>(R.id.foodTotalKcal).text = "$totalKcal kcal"
     }
 
     private fun makeLabel(value: String, size: Int, bold: Boolean, color: String = "#1F3D2E") =
         TextView(this).apply {
-            text = value; textSize = size.toFloat(); setTextColor(Color.parseColor(color))
+            text = value
+            textSize = size.toFloat()
+            setTextColor(Color.parseColor(color))
             if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
+
     private fun actionText(label: String, listener: () -> Unit) =
         makeLabel(label, 20, true, "#267D4C").apply {
             gravity = Gravity.CENTER
@@ -139,5 +163,6 @@ class AddFoodActivity : AppCompatActivity() {
             setOnClickListener { listener() }
             contentDescription = label
         }
+
     private fun Int.dp(): Int = (this * Resources.getSystem().displayMetrics.density).toInt()
 }

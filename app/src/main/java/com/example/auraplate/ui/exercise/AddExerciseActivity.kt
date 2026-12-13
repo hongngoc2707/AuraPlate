@@ -1,6 +1,5 @@
 package com.example.auraplate.ui.exercise
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.AdapterView
@@ -10,13 +9,15 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.auraplate.R
+import com.example.auraplate.data.local.AppPreferences
 import com.example.auraplate.ui.dialog.OtherActivityDialog
 import com.example.auraplate.ui.linh.LinhDataStore
 import com.example.auraplate.ui.linh.LinhExercise
-import kotlin.math.roundToInt
 import com.example.auraplate.utils.applySystemBars
+import java.util.Locale
+import kotlin.math.roundToInt
 
-/** 10_ThemVanDong: chọn một loại, thời gian, cường độ; ước tính kcal và lưu. */
+/** 10_ThemVanDong: chọn một loại hoạt động từ Room (chỉ số MET chuẩn), thời gian, cường độ; ước tính kcal và lưu vào Room. */
 class AddExerciseActivity : AppCompatActivity() {
     companion object { const val EXTRA_DATE = "exercise_date" }
 
@@ -41,8 +42,7 @@ class AddExerciseActivity : AppCompatActivity() {
         date = intent.getStringExtra(EXTRA_DATE) ?: LinhDataStore.todayKey()
         findViewById<View>(R.id.exerciseAddBack).setOnClickListener { finish() }
 
-        // Connect to the shared profile in the existing AuraPlate project.
-        val preferences = com.example.auraplate.data.local.AppPreferences(this)
+        val preferences = AppPreferences(this)
         if (preferences.hasSavedProfile()) {
             weightKg = preferences.getUser().currentWeightKg.toDouble()
             demoWeight = false
@@ -69,8 +69,11 @@ class AddExerciseActivity : AppCompatActivity() {
         }
 
         val durations = findViewById<Spinner>(R.id.exerciseDurationSpinner)
-        durations.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            durationChoices.map { "$it phút" })
+        durations.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            durationChoices.map { "$it phút" }
+        )
         durations.setSelection(1) // 30 phút
         val intensity = findViewById<Spinner>(R.id.exerciseIntensitySpinner)
         intensity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, intensities)
@@ -89,9 +92,12 @@ class AddExerciseActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val minutes = selectedMinutes()
+            val met = currentMet()
             val kcal = calculatedKcal()
-            LinhDataStore.saveExercise(this, LinhExercise(date, selectedName,
-                minutes, selectedIntensity(), kcal))
+            LinhDataStore.saveExercise(
+                this,
+                LinhExercise(date, selectedName, minutes, selectedIntensity(), kcal, met)
+            )
             Toast.makeText(this, "Đã lưu hoạt động $selectedName", Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -108,29 +114,40 @@ class AddExerciseActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.exerciseCardOtherLabel).text =
             if (selectedTile == R.id.exerciseCardOther) selectedName.take(12) else "Khác"
     }
+
     private fun selectedMinutes(): Int {
         val i = findViewById<Spinner>(R.id.exerciseDurationSpinner).selectedItemPosition
         return durationChoices.getOrElse(i) { 30 }
     }
+
     private fun selectedIntensity(): String {
         val i = findViewById<Spinner>(R.id.exerciseIntensitySpinner).selectedItemPosition
         return intensities.getOrElse(i) { "Vừa phải" }
     }
 
+    private fun currentMet(): Double = LinhDataStore.metForActivity(this, selectedName)
+
     private fun calculatedKcal(): Int {
-        // MET tham khảo cho demo giao diện; chưa phải khuyến nghị dinh dưỡng chính xác.
-        val met = when (selectedName) {
-            "Đi bộ" -> 3.5; "Chạy bộ" -> 8.3; "Yoga" -> 2.5
-            "Tập gym" -> 5.0; "Đạp xe" -> 6.0; "Nhảy múa" -> 4.5
-            "Bơi lội" -> 6.0; else -> 3.5
-        }
+        val met = currentMet()
         val factor = when (selectedIntensity()) {
-            "Nhẹ" -> 0.8; "Mạnh" -> 1.3; else -> 1.0
+            "Nhẹ" -> 0.8
+            "Mạnh" -> 1.3
+            else -> 1.0
         }
         return (met * factor * weightKg * selectedMinutes() / 60.0).roundToInt()
     }
+
     private fun updateCalories() {
+        val met = currentMet()
+        val plan = LinhDataStore.currentCaloriePlan(this)
         findViewById<TextView>(R.id.exerciseCaloriesEstimate).text =
             if (demoWeight) "-- kcal (cần cân nặng)" else "${calculatedKcal()} kcal"
+        findViewById<TextView>(R.id.tvExerciseCalorieMeta).text = String.format(
+            Locale.US,
+            "%s · MET %.1f · Mục tiêu vận động: %d kcal/ngày",
+            selectedName,
+            met,
+            plan.dailyBurnTarget
+        )
     }
 }

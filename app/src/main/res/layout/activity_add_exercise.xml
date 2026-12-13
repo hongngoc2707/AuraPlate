@@ -435,6 +435,14 @@
             android:textSize="24sp"
             android:textStyle="bold"
             android:id="@+id/exerciseCaloriesEstimate" />
+        <TextView
+            android:id="@+id/tvExerciseCalorieMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="MET 3.5 · Mục tiêu vận động: 350 kcal/ngày"
+            android:textColor="#496854"
+            android:textSize="12.5sp" />
       </LinearLayout>
     </LinearLayout>
   </ScrollView>

@@ -20,7 +20,7 @@ import java.util.Locale
 
 /**
  * Màn hình 09: Nhật ký vận động.
- * Lịch chọn ngày mở ngay dưới thanh ngày, đồng bộ với Nhật ký ăn uống.
+ * Đọc hoạt động và mục tiêu tiêu hao calo hằng ngày từ Room Database.
  */
 class ExerciseFragment : Fragment() {
 
@@ -104,6 +104,7 @@ class ExerciseFragment : Fragment() {
         val root = page ?: return
         val dayKey = dateKey()
         val exercises = LinhDataStore.exercisesFor(requireContext(), dayKey)
+        val plan = LinhDataStore.currentCaloriePlan(requireContext())
         val minutes = exercises.sumOf { it.minutes }
         val kcal = exercises.sumOf { it.kcal }
 
@@ -115,20 +116,21 @@ class ExerciseFragment : Fragment() {
         root.findViewById<TextView>(R.id.exerciseDateText).text = dateLabel
         root.findViewById<TextView>(R.id.exerciseTotalMinutes).text = "$minutes phút"
         root.findViewById<TextView>(R.id.exerciseTotalKcal).text =
-            "🔥  $kcal kcal tiêu hao"
-        root.findViewById<ProgressBar>(R.id.exerciseProgress).progress =
-            minutes.coerceIn(0, 30)
+            "🔥  $kcal / ${plan.dailyBurnTarget} kcal tiêu hao"
+        val progress = root.findViewById<ProgressBar>(R.id.exerciseProgress)
+        progress.max = plan.dailyBurnTarget.coerceAtLeast(100)
+        progress.progress = kcal.coerceIn(0, progress.max)
 
+        val remainingBurn = (plan.dailyBurnTarget - kcal).coerceAtLeast(0)
         val tip = when {
             exercises.isEmpty() ->
-                "Chưa có hoạt động trong ngày. Hãy chọn một hoạt động nhẹ phù hợp " +
-                    "và ghi thời gian sau khi tập."
-            minutes < 30 ->
-                "Bạn đã vận động $minutes phút. Nếu thể trạng cho phép, hãy " +
-                    "duy trì thêm vận động nhẹ và nghỉ ngơi hợp lý."
+                "Mục tiêu vận động dự tính: ${plan.dailyBurnTarget} kcal/ngày (${plan.goalType}). " +
+                    "Hãy chọn một hoạt động phù hợp trong danh mục để bắt đầu."
+            kcal < plan.dailyBurnTarget ->
+                "Bạn đã tiêu hao $kcal kcal ($minutes phút), còn $remainingBurn kcal để đạt mục tiêu ngày."
             else ->
-                "Đã ghi $minutes phút vận động trong ngày. Hãy tiếp tục tập đều, " +
-                    "lựa chọn cường độ phù hợp và nghỉ ngơi đầy đủ."
+                "Tuyệt vời! Bạn đã đạt mục tiêu vận động ${plan.dailyBurnTarget} kcal/ngày ($minutes phút). " +
+                    "Hãy giãn cơ và nghỉ ngơi đầy đủ."
         }
         root.findViewById<TextView>(R.id.exerciseTipText).text = tip
 
@@ -137,7 +139,7 @@ class ExerciseFragment : Fragment() {
 
         if (exercises.isEmpty()) {
             val emptyText = TextView(requireContext()).apply {
-                text = "Chưa ghi nhận vận động trong ngày.\nBấm '+ Thêm hoạt động' để bắt đầu."
+                text = "Chưa ghi nhận vận động trong ngày.\nBấm '+ Thêm hoạt động' để chọn từ ${LinhDataStore.activities(requireContext()).size} hoạt động trong CSDL."
                 textSize = 14f
                 setTextColor(Color.parseColor("#6B8272"))
                 setPadding(dp(18), dp(22), dp(18), dp(22))
@@ -146,8 +148,9 @@ class ExerciseFragment : Fragment() {
             list.addView(emptyText)
         } else {
             exercises.asReversed().forEach { item ->
+                val metFormatted = String.format(Locale.US, "%.1f", item.metValue)
                 val itemView = TextView(requireContext()).apply {
-                    text = "${item.name}\n${item.minutes} phút · ${item.kcal} kcal · ${item.intensity}"
+                    text = "${item.name} (MET $metFormatted)\n${item.minutes} phút · ${item.kcal} kcal · ${item.intensity}"
                     textSize = 14f
                     setTextColor(Color.parseColor("#1F3D2E"))
                     setLineSpacing(dp(3).toFloat(), 1f)
