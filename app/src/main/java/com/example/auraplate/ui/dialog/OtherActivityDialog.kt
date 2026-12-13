@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -63,11 +64,21 @@ class OtherActivityDialog : DialogFragment() {
                 isFocusable = true
                 setOnClickListener { returnSelection(item.name) }
             }
+            val iconSize = (36 * dp).toInt()
+            val iconPad = (5 * dp).toInt()
+            val iconView = ImageView(ctx).apply {
+                setImageResource(LinhDataStore.activityImage(item.name))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundResource(R.drawable.bg_fgm_soft)
+                setPadding(iconPad, iconPad, iconPad, iconPad)
+                contentDescription = item.name
+            }
             val titleView = TextView(ctx).apply {
                 text = "${item.name} · ${item.category}"
                 textSize = 13f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.parseColor("#1F3D2E"))
+                setPadding((10 * dp).toInt(), 0, (6 * dp).toInt(), 0)
             }
             val metView = TextView(ctx).apply {
                 text = String.format(Locale.US, "MET %.1f", item.metValue)
@@ -75,6 +86,7 @@ class OtherActivityDialog : DialogFragment() {
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.parseColor("#267D4C"))
             }
+            row.addView(iconView, LinearLayout.LayoutParams(iconSize, iconSize))
             row.addView(titleView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(metView)
             container.addView(

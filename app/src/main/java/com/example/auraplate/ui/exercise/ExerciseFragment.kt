@@ -2,11 +2,14 @@ package com.example.auraplate.ui.exercise
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CalendarView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -149,19 +152,47 @@ class ExerciseFragment : Fragment() {
         } else {
             exercises.asReversed().forEach { item ->
                 val metFormatted = String.format(Locale.US, "%.1f", item.metValue)
-                val itemView = TextView(requireContext()).apply {
-                    text = "${item.name} (MET $metFormatted)\n${item.minutes} phút · ${item.kcal} kcal · ${item.intensity}"
-                    textSize = 14f
-                    setTextColor(Color.parseColor("#1F3D2E"))
-                    setLineSpacing(dp(3).toFloat(), 1f)
-                    setPadding(dp(18), dp(15), dp(18), dp(15))
+                val row = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
                     setBackgroundResource(R.drawable.bg_fgm_card)
                 }
+                val iconView = ImageView(requireContext()).apply {
+                    setImageResource(LinhDataStore.activityImage(item.name))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setBackgroundResource(R.drawable.bg_fgm_soft)
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    contentDescription = item.name
+                }
+                row.addView(iconView, LinearLayout.LayoutParams(dp(48), dp(48)))
+
+                val textCol = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), 0, 0, 0)
+                }
+                textCol.addView(TextView(requireContext()).apply {
+                    text = "${item.name} (MET $metFormatted)"
+                    textSize = 14.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#1F3D2E"))
+                })
+                textCol.addView(TextView(requireContext()).apply {
+                    text = "${item.minutes} phút · ${item.kcal} kcal · ${item.intensity}"
+                    textSize = 13f
+                    setTextColor(Color.parseColor("#5B7364"))
+                    setPadding(0, dp(2), 0, 0)
+                })
+                row.addView(
+                    textCol,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                )
+
                 val params = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(10) }
-                list.addView(itemView, params)
+                list.addView(row, params)
             }
         }
     }

@@ -98,21 +98,66 @@ object LinhDataStore {
     }
 
     fun foodImage(imageKeyOrId: String): Int = when (imageKeyOrId) {
-        "rice", "brown_rice", "com_tam" -> R.drawable.ap_rice
+        "rice" -> R.drawable.ap_rice
         "egg" -> R.drawable.ap_egg
-        "broccoli", "morning_glory" -> R.drawable.ap_broccoli
+        "broccoli" -> R.drawable.ap_broccoli
         "sweet_potato" -> R.drawable.ap_sweet_potato
-        "chicken", "beef_lean", "pork_lean" -> R.drawable.ap_chicken
-        "avocado", "almonds" -> R.drawable.ap_avocado
-        "bread", "banh_mi_trung" -> R.drawable.ap_bread
-        "milk", "soy_milk", "black_coffee" -> R.drawable.ap_milk
-        "salmon", "shrimp", "mackerel" -> R.drawable.ap_salmon
-        "apple", "watermelon", "orange", "dragon_fruit" -> R.drawable.ap_apple
+        "chicken" -> R.drawable.ap_chicken
+        "avocado" -> R.drawable.ap_avocado
+        "bread" -> R.drawable.ap_bread
+        "milk" -> R.drawable.ap_milk
+        "salmon" -> R.drawable.ap_salmon
+        "apple" -> R.drawable.ap_apple
         "banana" -> R.drawable.ap_banana
+        "oat" -> R.drawable.ap_oat
         "yogurt" -> R.drawable.ap_yogurt
-        "salad", "salad_mix", "cucumber", "tomato" -> R.drawable.ap_salad
-        "food_bowl", "oat", "pho_bo", "bun_cha", "xoi_ga", "chao_ga", "tofu", "granola" -> R.drawable.ap_food_bowl
+        "brown_rice" -> R.drawable.ap_brown_rice
+        "pho_bo" -> R.drawable.ap_pho_bo
+        "bun_cha" -> R.drawable.ap_bun_cha
+        "com_tam" -> R.drawable.ap_com_tam
+        "banh_mi_trung" -> R.drawable.ap_banh_mi_trung
+        "xoi_ga" -> R.drawable.ap_xoi_ga
+        "chao_ga" -> R.drawable.ap_chao_ga
+        "beef_lean" -> R.drawable.ap_beef_lean
+        "shrimp" -> R.drawable.ap_shrimp
+        "tofu" -> R.drawable.ap_tofu
+        "pork_lean" -> R.drawable.ap_pork_lean
+        "mackerel" -> R.drawable.ap_mackerel
+        "salad", "salad_mix" -> R.drawable.ap_salad
+        "morning_glory" -> R.drawable.ap_morning_glory
+        "cucumber" -> R.drawable.ap_cucumber
+        "tomato" -> R.drawable.ap_tomato
+        "watermelon" -> R.drawable.ap_watermelon
+        "orange" -> R.drawable.ap_orange
+        "dragon_fruit" -> R.drawable.ap_dragon_fruit
+        "soy_milk" -> R.drawable.ap_soy_milk
+        "black_coffee" -> R.drawable.ap_black_coffee
+        "almonds" -> R.drawable.ap_almonds
+        "granola" -> R.drawable.ap_granola
         else -> R.drawable.ap_food_bowl
+    }
+
+    /** Trả về icon thể thao tương ứng cho toàn bộ 15 hoạt động (7 chính + 8 mở rộng) và hoạt động tùy chỉnh. */
+    fun activityImage(nameOrId: String): Int {
+        val key = AuraPlateDatabase.normalizeSearch(nameOrId)
+        return when {
+            key == "walking" || key.contains("di bo") -> R.drawable.ap_walking
+            key == "running" || key.contains("chay") -> R.drawable.ap_running
+            key == "yoga" || key.contains("yoga") -> R.drawable.ap_yoga
+            key == "gym" || key.contains("gym") || key.contains("ta") -> R.drawable.ap_gym
+            key == "cycling" || key.contains("dap xe") || key.contains("xe dap") -> R.drawable.ap_cycle
+            key == "dancing" || key.contains("nhay mua") || key == "nhay" -> R.drawable.ap_dance
+            key == "swimming" || key.contains("boi") -> R.drawable.ap_swim
+            key == "badminton" || key.contains("cau long") -> R.drawable.ap_badminton
+            key == "football" || key.contains("bong da") || key.contains("da banh") -> R.drawable.ap_football
+            key == "basketball" || key.contains("bong ro") -> R.drawable.ap_basketball
+            key == "jump_rope" || key.contains("nhay day") -> R.drawable.ap_jump_rope
+            key == "stair_climb" || key.contains("cau thang") || key.contains("leo") -> R.drawable.ap_stair_climb
+            key == "hiit" || key.contains("hiit") || key.contains("cardio") -> R.drawable.ap_hiit
+            key == "pilates" || key.contains("pilates") -> R.drawable.ap_pilates
+            key == "table_tennis" || key.contains("bong ban") || key.contains("ping pong") -> R.drawable.ap_table_tennis
+            else -> R.drawable.ap_dumbbell
+        }
     }
 
     fun activities(context: Context): List<ActivityCatalogItem> =
