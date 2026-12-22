@@ -3,6 +3,7 @@ package com.example.auraplate.data.local.room
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 @Entity(tableName = "users")
 data class UserEntity(
@@ -38,9 +39,17 @@ data class UserEntity(
     val profileConfirmed: Boolean = false,
     @ColumnInfo(name = "goal_confirmed")
     val goalConfirmed: Boolean = false,
+    val role: String = ROLE_USER,
+    @ColumnInfo(name = "is_locked")
+    val isLocked: Boolean = false,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long = System.currentTimeMillis()
-)
+) {
+    companion object {
+        const val ROLE_USER = "USER"
+        const val ROLE_ADMIN = "ADMIN"
+    }
+}
 
 @Entity(tableName = "foods")
 data class FoodEntity(
@@ -79,6 +88,8 @@ data class ActivityEntity(
 data class CaloriePlanEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "sync_id")
+    val syncId: String = UUID.randomUUID().toString(),
     @ColumnInfo(name = "user_email")
     val userEmail: String = "",
     @ColumnInfo(name = "updated_at")
@@ -117,6 +128,8 @@ data class CaloriePlanEntity(
 data class MealLogEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "sync_id")
+    val syncId: String = UUID.randomUUID().toString(),
     @ColumnInfo(name = "user_email")
     val userEmail: String = "",
     val date: String,
@@ -136,6 +149,8 @@ data class MealLogEntity(
 data class ExerciseLogEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "sync_id")
+    val syncId: String = UUID.randomUUID().toString(),
     @ColumnInfo(name = "user_email")
     val userEmail: String = "",
     val date: String,
@@ -154,6 +169,8 @@ data class ExerciseLogEntity(
 data class WeightRecordEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "sync_id")
+    val syncId: String = UUID.randomUUID().toString(),
     @ColumnInfo(name = "user_email")
     val userEmail: String = "",
     val date: String,

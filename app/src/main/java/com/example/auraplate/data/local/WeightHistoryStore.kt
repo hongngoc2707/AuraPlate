@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.auraplate.data.local.room.AuraPlateDatabase
 import com.example.auraplate.data.local.room.WeightRecordEntity
 import com.example.auraplate.data.model.WeightRecord
+import com.example.auraplate.data.sync.CloudSyncManager
 
 /** Lịch sử cân nặng tách riêng theo từng tài khoản (user_email) trong bảng weight_records của Room Database. */
 object WeightHistoryStore {
@@ -30,17 +31,17 @@ object WeightHistoryStore {
     fun addRecord(context: Context, record: WeightRecord) {
         if (record.weightKg <= 0f) return
         val email = currentEmail(context)
+        val entity = WeightRecordEntity(
+            userEmail = email,
+            date = record.date,
+            weightKg = record.weightKg,
+            bmi = record.bmi,
+            note = record.note
+        )
         AuraPlateDatabase.getInstance(context)
             .weightRecordDao()
-            .insert(
-                WeightRecordEntity(
-                    userEmail = email,
-                    date = record.date,
-                    weightKg = record.weightKg,
-                    bmi = record.bmi,
-                    note = record.note
-                )
-            )
+            .insert(entity)
+        CloudSyncManager.pushWeightRecordAsync(context, entity)
     }
 
     /** Không thêm lại dữ liệu khởi đầu khi cùng tài khoản và cùng ngày đã có bản ghi. */

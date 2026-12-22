@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import com.example.auraplate.data.local.room.AuraPlateDatabase
 import com.example.auraplate.data.local.room.UserEntity
 import com.example.auraplate.data.model.User
-import java.security.MessageDigest
+import com.example.auraplate.data.sync.CloudSyncManager
 import java.util.Locale
 import kotlin.math.min
 
@@ -36,6 +36,9 @@ class AppPreferences(context: Context) {
         private const val KEY_GOAL_DURATION = "goal_duration"
         private const val KEY_ACTIVITY_LEVEL = "user_activity_level"
         private const val KEY_GOAL_TYPE = "goal_type"
+        private const val KEY_USER_ROLE = "user_role"
+
+        fun hashPassword(password: String): String = AuraPlateDatabase.sha256(password)
     }
 
     var isLoggedIn: Boolean
@@ -43,6 +46,30 @@ class AppPreferences(context: Context) {
         set(value) {
             prefs.edit().putBoolean(KEY_IS_LOGGED_IN, value).commit()
         }
+
+    fun getUserRole(): String {
+        val email = activeUserEmail()
+        val roomRole = if (email.isNotBlank()) db.userDao().getByEmail(email)?.role else null
+        return roomRole ?: (prefs.getString(KEY_USER_ROLE, UserEntity.ROLE_USER) ?: UserEntity.ROLE_USER)
+    }
+
+    fun isAdmin(): Boolean = getUserRole() == UserEntity.ROLE_ADMIN
+
+    fun isAccountLocked(email: String): Boolean {
+        val normalized = normalizeEmail(email)
+        if (normalized.isBlank()) return false
+        return db.userDao().getByEmail(normalized)?.isLocked == true
+    }
+
+    fun isCurrentUserLocked(): Boolean {
+        val email = activeUserEmail()
+        if (email.isBlank()) return false
+        return db.userDao().getByEmail(email)?.isLocked == true
+    }
+
+    fun logout() {
+        prefs.edit().putBoolean(KEY_IS_LOGGED_IN, false).commit()
+    }
 
     private fun normalizeEmail(email: String): String =
         email.trim().lowercase(Locale.ROOT)
@@ -54,17 +81,14 @@ class AppPreferences(context: Context) {
                 .ifBlank { prefs.getString(KEY_USER_EMAIL, "").orEmpty() }
         )
 
-    private fun hashPassword(password: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        return digest.digest(password.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-    }
+    private fun hashPassword(password: String): String = Companion.hashPassword(password)
 
-    /** Kiểm tra email đã đăng ký và hoàn tất hồ sơ trước đó chưa (tránh ghi đè tài khoản cũ). */
+    /** Kiểm tra email đã tồn tại trong Room hay chưa (bao gồm cả tài khoản admin và tài khoản đã hoàn tất hồ sơ). */
     fun isCompletedAccount(email: String): Boolean {
         val normalized = normalizeEmail(email)
         if (normalized.isBlank()) return false
-        return db.userDao().getByEmail(normalized)?.profileConfirmed == true
+        val user = db.userDao().getByEmail(normalized) ?: return false
+        return user.profileConfirmed || user.role == UserEntity.ROLE_ADMIN
     }
 
     /**
@@ -84,6 +108,7 @@ class AppPreferences(context: Context) {
             .putBoolean(KEY_IS_LOGGED_IN, false)
             .putBoolean(KEY_PROFILE_CONFIRMED, false)
             .putBoolean(KEY_GOAL_CONFIRMED, false)
+            .putString(KEY_USER_ROLE, UserEntity.ROLE_USER)
             .putInt(KEY_USER_AGE, 0)
             .putString(KEY_USER_GENDER, "Nam")
             .putFloat(KEY_HEIGHT, 0f)
@@ -120,6 +145,7 @@ class AppPreferences(context: Context) {
                 updatedAt = System.currentTimeMillis()
             )
         )
+        CloudSyncManager.pushUserAsync(prefsContext, normalizedEmail)
     }
 
     fun hasRegisteredAccount(): Boolean {
@@ -156,6 +182,14 @@ class AppPreferences(context: Context) {
         return savedEmail == normalized && savedHash.isNotBlank() && savedHash == inputHash
     }
 
+    /** Cập nhật lại SharedPreferences từ Room sau khi kéo dữ liệu mới từ Firebase về. */
+    fun refreshActiveSessionFromRoom() {
+        val email = activeUserEmail()
+        if (email.isBlank()) return
+        val entity = db.userDao().getByEmail(email) ?: return
+        restoreSessionFromEntity(entity)
+    }
+
     private fun restoreSessionFromEntity(entity: UserEntity) {
         val editor = prefs.edit()
             .putString(KEY_USER_NAME, entity.fullName)
@@ -173,6 +207,7 @@ class AppPreferences(context: Context) {
             .putInt(KEY_STREAK_DAYS, entity.streakDays)
             .putBoolean(KEY_PROFILE_CONFIRMED, entity.profileConfirmed)
             .putBoolean(KEY_GOAL_CONFIRMED, entity.goalConfirmed)
+            .putString(KEY_USER_ROLE, entity.role)
 
         if (entity.initialWeightKg > 0f) {
             editor.putFloat(KEY_INITIAL_WEIGHT, entity.initialWeightKg)
@@ -215,9 +250,12 @@ class AppPreferences(context: Context) {
                     streakDays = getStreakDays(),
                     profileConfirmed = hasSavedProfile(),
                     goalConfirmed = hasSavedGoal(),
+                    role = existing?.role ?: (prefs.getString(KEY_USER_ROLE, UserEntity.ROLE_USER) ?: UserEntity.ROLE_USER),
+                    isLocked = existing?.isLocked ?: false,
                     updatedAt = System.currentTimeMillis()
                 )
             )
+            CloudSyncManager.pushUserAsync(prefsContext, activeEmail)
         }
         if (refreshCaloriePlan) {
             AuraPlateDatabase.syncCaloriePlan(
@@ -226,6 +264,9 @@ class AppPreferences(context: Context) {
                 getActivityLevel(),
                 getGoalType()
             )
+            if (activeEmail.isNotBlank()) {
+                CloudSyncManager.pushCaloriePlanAsync(prefsContext, activeEmail)
+            }
         }
     }
 
@@ -315,4 +356,63 @@ class AppPreferences(context: Context) {
     }
 
     fun getStreakDays(): Int = prefs.getInt(KEY_STREAK_DAYS, 0)
+
+    /** Tạo tài khoản mới trực tiếp từ Bảng điều khiển Quản trị. */
+    fun createAccountByAdmin(
+        fullName: String,
+        email: String,
+        password: String,
+        role: String = UserEntity.ROLE_USER
+    ): Boolean {
+        val normalized = normalizeEmail(email)
+        if (normalized.isBlank() || db.userDao().getByEmail(normalized) != null) return false
+        db.userDao().upsert(
+            UserEntity(
+                email = normalized,
+                fullName = fullName.trim().ifBlank { "Người dùng mới" },
+                passwordHash = hashPassword(password),
+                age = 22,
+                gender = "Nam",
+                heightCm = 170f,
+                currentWeightKg = 60f,
+                initialWeightKg = 60f,
+                initialWeightDate = java.text.SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN"))
+                    .format(java.util.Date()),
+                activityLevel = "Vận động nhẹ",
+                goalType = "Duy trì",
+                targetWeightKg = 60f,
+                goalDuration = "Ổn định",
+                profileConfirmed = true,
+                goalConfirmed = true,
+                role = role,
+                isLocked = false,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        CloudSyncManager.pushUserAsync(prefsContext, normalized)
+        return true
+    }
+
+    /** Đặt lại mật khẩu cho tài khoản (và cập nhật phiên nếu là tài khoản hiện tại). */
+    fun resetPasswordForEmail(email: String, newPassword: String) {
+        val normalized = normalizeEmail(email)
+        val newHash = hashPassword(newPassword)
+        db.userDao().updatePasswordHash(normalized, newHash)
+        if (normalized == activeUserEmail()) {
+            prefs.edit().putString(KEY_REGISTERED_PASSWORD_HASH, newHash).commit()
+        }
+        CloudSyncManager.pushUserAsync(prefsContext, normalized)
+    }
+
+    /** Xóa tài khoản cùng toàn bộ nhật ký bữa ăn, vận động, cân nặng và kế hoạch calo của tài khoản đó. */
+    fun deleteUserCascade(email: String) {
+        val normalized = normalizeEmail(email)
+        if (normalized.isBlank()) return
+        db.mealLogDao().deleteByUserEmail(normalized)
+        db.exerciseLogDao().deleteByUserEmail(normalized)
+        db.weightRecordDao().deleteByUserEmail(normalized)
+        db.caloriePlanDao().deleteByUserEmail(normalized)
+        db.userDao().deleteByEmail(normalized)
+        CloudSyncManager.deleteUserCascadeAsync(prefsContext, normalized)
+    }
 }

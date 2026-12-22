@@ -10,6 +10,7 @@ import com.example.auraplate.data.model.CaloriePlan
 import com.example.auraplate.data.model.User
 import com.example.auraplate.utils.BmiCalculator
 import org.json.JSONArray
+import java.security.MessageDigest
 import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -26,7 +27,7 @@ import kotlin.math.roundToInt
         ExerciseLogEntity::class,
         WeightRecordEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class AuraPlateDatabase : RoomDatabase() {
@@ -40,8 +41,12 @@ abstract class AuraPlateDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "auraplate_room.db"
+        const val DEFAULT_ADMIN_EMAIL = "admin@auraplate.vn"
+        const val DEFAULT_ADMIN_PASSWORD = "Admin@123"
         private const val MIGRATION_PREF = "auraplate_room_meta"
         private const val KEY_LEGACY_MIGRATED = "legacy_prefs_migrated_v1"
+        private const val KEY_CATALOG_SEEDED = "catalog_seeded_v2"
+        private const val KEY_TEAM_USERS_SEEDED = "team_users_seeded_v1"
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -60,6 +65,26 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'USER'")
+                db.execSQL("ALTER TABLE users ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE calorie_plans ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE meal_logs ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE exercise_logs ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE weight_records ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE calorie_plans SET sync_id = 'legacy_plan_' || id WHERE sync_id = ''")
+                db.execSQL("UPDATE meal_logs SET sync_id = 'legacy_meal_' || id WHERE sync_id = ''")
+                db.execSQL("UPDATE exercise_logs SET sync_id = 'legacy_ex_' || id WHERE sync_id = ''")
+                db.execSQL("UPDATE weight_records SET sync_id = 'legacy_weight_' || id WHERE sync_id = ''")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AuraPlateDatabase? = null
 
@@ -74,7 +99,7 @@ abstract class AuraPlateDatabase : RoomDatabase() {
                     AuraPlateDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .allowMainThreadQueries()
                     .fallbackToDestructiveMigration(true)
                     .build()
@@ -83,7 +108,7 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             if (!seededInProcess) {
                 synchronized(this) {
                     if (!seededInProcess) {
-                        ensureSeeded(db)
+                        ensureSeeded(appContext, db)
                         migrateLegacyPrefsOnce(appContext, db)
                         ensureInitialCaloriePlan(appContext, db)
                         seededInProcess = true
@@ -92,6 +117,10 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             }
             return db
         }
+
+        val ACTIVITY_CATEGORIES: List<String> = listOf(
+            "Tất cả", "Cardio", "Sức mạnh", "Thư giãn", "Thể thao", "Tùy chỉnh"
+        )
 
         val FOOD_CATEGORIES: List<String> = listOf(
             "Tất cả", "Món chính", "Đạm", "Rau củ", "Trái cây", "Đồ uống", "Ăn nhẹ"
@@ -158,13 +187,175 @@ abstract class AuraPlateDatabase : RoomDatabase() {
             ActivityEntity("table_tennis", "Bóng bàn", "Thể thao", 4.0, false)
         )
 
-        private fun ensureSeeded(db: AuraPlateDatabase) {
-            if (db.foodDao().count() < DEFAULT_FOODS.size || db.foodDao().getById("pho_bo")?.imageKey != "pho_bo") {
+        fun sha256(input: String): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            return digest.digest(input.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }
+
+        private fun ensureSeeded(context: Context, db: AuraPlateDatabase) {
+            val meta = context.getSharedPreferences(MIGRATION_PREF, Context.MODE_PRIVATE)
+            val alreadySeeded = meta.getBoolean(KEY_CATALOG_SEEDED, false)
+            if (!alreadySeeded || db.foodDao().count() == 0) {
                 db.foodDao().upsertAll(DEFAULT_FOODS)
             }
-            if (db.activityDao().count() < DEFAULT_ACTIVITIES.size) {
+            if (!alreadySeeded || db.activityDao().count() == 0) {
                 db.activityDao().upsertAll(DEFAULT_ACTIVITIES)
             }
+            if (!alreadySeeded) {
+                meta.edit().putBoolean(KEY_CATALOG_SEEDED, true).apply()
+            }
+            ensureDefaultAdmin(db)
+            if (!meta.getBoolean(KEY_TEAM_USERS_SEEDED, false)) {
+                ensureTeamMemberAccounts(db)
+                meta.edit().putBoolean(KEY_TEAM_USERS_SEEDED, true).apply()
+            }
+        }
+
+        private fun ensureTeamMemberAccounts(db: AuraPlateDatabase) {
+            val today = SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN")).format(Date())
+            val now = System.currentTimeMillis()
+            val teamUsers = listOf(
+                UserEntity(
+                    email = "quy.ngovo@auraplate.vn",
+                    fullName = "Ngô Võ Quý",
+                    passwordHash = sha256("Quy@1234"),
+                    age = 21,
+                    gender = "Nam",
+                    heightCm = 172f,
+                    currentWeightKg = 65f,
+                    initialWeightKg = 65f,
+                    initialWeightDate = today,
+                    activityLevel = "Vận động vừa",
+                    goalType = "Duy trì",
+                    targetWeightKg = 65f,
+                    goalDuration = "3 tháng",
+                    waterIntakeMl = 1800,
+                    streakDays = 3,
+                    profileConfirmed = true,
+                    goalConfirmed = true,
+                    role = UserEntity.ROLE_USER,
+                    isLocked = false,
+                    updatedAt = now
+                ),
+                UserEntity(
+                    email = "linh.vothiphuong@auraplate.vn",
+                    fullName = "Võ Thị Phương Linh",
+                    passwordHash = sha256("Linh@1234"),
+                    age = 21,
+                    gender = "Nữ",
+                    heightCm = 160f,
+                    currentWeightKg = 52f,
+                    initialWeightKg = 52f,
+                    initialWeightDate = today,
+                    activityLevel = "Vận động nhẹ",
+                    goalType = "Giảm cân",
+                    targetWeightKg = 49f,
+                    goalDuration = "2 tháng",
+                    waterIntakeMl = 1500,
+                    streakDays = 2,
+                    profileConfirmed = true,
+                    goalConfirmed = true,
+                    role = UserEntity.ROLE_USER,
+                    isLocked = false,
+                    updatedAt = now
+                ),
+                UserEntity(
+                    email = "ngoc.nguyenphanhong@auraplate.vn",
+                    fullName = "Nguyễn Phan Hồng Ngọc",
+                    passwordHash = sha256("Ngoc@1234"),
+                    age = 21,
+                    gender = "Nữ",
+                    heightCm = 158f,
+                    currentWeightKg = 47f,
+                    initialWeightKg = 47f,
+                    initialWeightDate = today,
+                    activityLevel = "Vận động nhẹ",
+                    goalType = "Tăng cân",
+                    targetWeightKg = 50f,
+                    goalDuration = "3 tháng",
+                    waterIntakeMl = 1600,
+                    streakDays = 2,
+                    profileConfirmed = true,
+                    goalConfirmed = true,
+                    role = UserEntity.ROLE_USER,
+                    isLocked = false,
+                    updatedAt = now
+                )
+            )
+            teamUsers.forEach { entity ->
+                if (db.userDao().getByEmail(entity.email) == null) {
+                    db.userDao().upsert(entity)
+                    val bmi = BmiCalculator.calculateBmi(entity.currentWeightKg, entity.heightCm)
+                    val safePrefix = entity.email.substringBefore('@').replace('.', '_')
+                    if (db.weightRecordDao().countByUserAndDate(entity.email, today) == 0) {
+                        db.weightRecordDao().insert(
+                            WeightRecordEntity(
+                                syncId = "seed_weight_$safePrefix",
+                                userEmail = entity.email,
+                                date = today,
+                                weightKg = entity.currentWeightKg,
+                                bmi = bmi,
+                                note = "Thiết lập hồ sơ"
+                            )
+                        )
+                    }
+                    if (db.caloriePlanDao().getLatestForEmail(entity.email) == null) {
+                        val userModel = User(
+                            name = entity.fullName,
+                            email = entity.email,
+                            age = entity.age,
+                            gender = entity.gender,
+                            heightCm = entity.heightCm,
+                            currentWeightKg = entity.currentWeightKg,
+                            targetWeightKg = entity.targetWeightKg
+                        )
+                        val plan = computeCaloriePlan(userModel, entity.activityLevel, entity.goalType)
+                        db.caloriePlanDao().insert(
+                            plan.toEntity(entity.email).copy(
+                                syncId = "seed_plan_$safePrefix"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        private fun ensureDefaultAdmin(db: AuraPlateDatabase) {
+            val existingAdmin = db.userDao().getByEmail(DEFAULT_ADMIN_EMAIL)
+            if (existingAdmin == null) {
+                db.userDao().upsert(
+                    UserEntity(
+                        email = DEFAULT_ADMIN_EMAIL,
+                        fullName = "Quản trị viên AuraPlate",
+                        passwordHash = sha256(DEFAULT_ADMIN_PASSWORD),
+                        age = 25,
+                        gender = "Nam",
+                        heightCm = 172f,
+                        currentWeightKg = 65f,
+                        initialWeightKg = 65f,
+                        initialWeightDate = SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN")).format(Date()),
+                        activityLevel = "Vận động vừa",
+                        goalType = "Duy trì",
+                        targetWeightKg = 65f,
+                        goalDuration = "Ổn định",
+                        waterIntakeMl = 2000,
+                        streakDays = 1,
+                        profileConfirmed = true,
+                        goalConfirmed = true,
+                        role = UserEntity.ROLE_ADMIN,
+                        isLocked = false,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+
+        /** Khôi phục lại danh sách món ăn & hoạt động mặc định (giữ nguyên các mục tùy chỉnh của Admin). */
+        fun restoreDefaultCatalog(context: Context) {
+            val db = getInstance(context)
+            db.foodDao().upsertAll(DEFAULT_FOODS)
+            db.activityDao().upsertAll(DEFAULT_ACTIVITIES)
         }
 
         private fun migrateLegacyPrefsOnce(context: Context, db: AuraPlateDatabase) {
