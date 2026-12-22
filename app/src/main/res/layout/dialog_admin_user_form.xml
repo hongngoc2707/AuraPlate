@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Tạo tài khoản mới"
+        android:textColor="@color/text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Họ và tên *"
+        android:textColor="@color/text_secondary"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/edtNewUserName"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_login_field"
+        android:hint="Nhập họ tên"
+        android:importantForAutofill="no"
+        android:inputType="textPersonName"
+        android:paddingHorizontal="12dp"
+        android:textColor="@color/text_primary"
+        android:textSize="14sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="Email *"
+        android:textColor="@color/text_secondary"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/edtNewUserEmail"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_login_field"
+        android:hint="email@auraplate.vn"
+        android:importantForAutofill="no"
+        android:inputType="textEmailAddress"
+        android:paddingHorizontal="12dp"
+        android:textColor="@color/text_primary"
+        android:textSize="14sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="Mật khẩu (tối thiểu 8 ký tự) *"
+        android:textColor="@color/text_secondary"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/edtNewUserPassword"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_login_field"
+        android:hint="Nhập mật khẩu"
+        android:importantForAutofill="no"
+        android:inputType="textPassword"
+        android:paddingHorizontal="12dp"
+        android:textColor="@color/text_primary"
+        android:textSize="14sp" />
+
+    <com.google.android.material.switchmaterial.SwitchMaterial
+        android:id="@+id/swNewUserAdmin"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Cấp quyền Quản trị viên (ADMIN)"
+        android:textColor="@color/text_primary"
+        android:textSize="13.5sp" />
+</LinearLayout>

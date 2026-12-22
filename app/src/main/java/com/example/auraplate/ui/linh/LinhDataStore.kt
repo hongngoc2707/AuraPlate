@@ -11,6 +11,7 @@ import com.example.auraplate.data.local.room.FoodEntity
 import com.example.auraplate.data.local.room.MealLogEntity
 import com.example.auraplate.data.model.ActivityCatalogItem
 import com.example.auraplate.data.model.CaloriePlan
+import com.example.auraplate.data.sync.CloudSyncManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -200,6 +201,7 @@ object LinhDataStore {
             isPrimary = false
         )
         dao.upsert(entity)
+        CloudSyncManager.pushActivityAsync(context, entity)
         return entity.toCatalogItem()
     }
 
@@ -213,17 +215,17 @@ object LinhDataStore {
         items.forEach { (id, quantity) ->
             val f = foodById(context, id) ?: return@forEach
             if (quantity > 0) {
-                mealDao.insert(
-                    MealLogEntity(
-                        userEmail = email,
-                        date = date,
-                        mealType = type,
-                        foodId = id,
-                        foodName = f.name,
-                        quantity = quantity,
-                        kcal = f.kcal * quantity
-                    )
+                val entity = MealLogEntity(
+                    userEmail = email,
+                    date = date,
+                    mealType = type,
+                    foodId = id,
+                    foodName = f.name,
+                    quantity = quantity,
+                    kcal = f.kcal * quantity
                 )
+                mealDao.insert(entity)
+                CloudSyncManager.pushMealLogAsync(context, entity)
             }
         }
     }
@@ -257,17 +259,17 @@ object LinhDataStore {
     fun saveExercise(context: Context, exercise: LinhExercise) {
         val db = AuraPlateDatabase.getInstance(context)
         val met = metForActivity(context, exercise.name)
-        db.exerciseLogDao().insert(
-            ExerciseLogEntity(
-                userEmail = currentEmail(context),
-                date = exercise.date,
-                activityName = exercise.name,
-                minutes = exercise.minutes,
-                intensity = exercise.intensity,
-                metValue = met,
-                kcal = exercise.kcal
-            )
+        val entity = ExerciseLogEntity(
+            userEmail = currentEmail(context),
+            date = exercise.date,
+            activityName = exercise.name,
+            minutes = exercise.minutes,
+            intensity = exercise.intensity,
+            metValue = met,
+            kcal = exercise.kcal
         )
+        db.exerciseLogDao().insert(entity)
+        CloudSyncManager.pushExerciseLogAsync(context, entity)
     }
 
     /** Tất cả buổi vận động đã lưu trong Room Database theo tài khoản hiện tại, dùng tổng hợp tuần/tháng. */

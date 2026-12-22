@@ -252,13 +252,76 @@
             android:textColor="@color/primary_green"
             android:textSize="20sp" />
       </LinearLayout>
+      <View
+          android:layout_width="match_parent"
+          android:layout_height="1dp"
+          android:layout_marginHorizontal="16dp"
+          android:background="@color/divider" />
+      <!-- 5. Cloud Sync Firebase -->
+      <LinearLayout
+          android:id="@+id/btnMenuCloudSync"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:gravity="center_vertical"
+          android:minHeight="56dp"
+          android:orientation="horizontal"
+          android:paddingHorizontal="16dp"
+          android:paddingVertical="8dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="☁️"
+            android:textSize="18sp" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="Đồng bộ dữ liệu đám mây (Firebase)"
+              android:textColor="@color/text_primary"
+              android:textSize="14sp"
+              android:textStyle="bold" />
+          <TextView
+              android:id="@+id/tvProfileCloudSyncSub"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="1dp"
+              android:text="Chưa cấu hình · Chạm để kết nối"
+              android:textColor="@color/text_secondary"
+              android:textSize="11.5sp" />
+        </LinearLayout>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/text_muted"
+            android:textSize="20sp" />
+      </LinearLayout>
     </LinearLayout>
+    <!-- Button Return to Admin Panel (visible only for ADMIN accounts) -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnOpenAdminPanel"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="20dp"
+        android:text="🛡️ Bảng điều khiển Quản trị (Admin)"
+        android:textAllCaps="false"
+        android:textColor="@color/white"
+        android:textSize="14.5sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:backgroundTint="@color/primary_green_dark"
+        app:cornerRadius="14dp" />
     <!-- Button Logout -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnLogout"
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="14dp"
         android:layout_marginBottom="20dp"
         android:text="Đăng xuất"
         android:textColor="@color/accent_red"

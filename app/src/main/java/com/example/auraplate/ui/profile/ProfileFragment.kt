@@ -8,8 +8,11 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.example.auraplate.data.local.AppPreferences
+import com.example.auraplate.data.sync.CloudSyncConfig
 import com.example.auraplate.databinding.FragmentProfileBinding
+import com.example.auraplate.ui.admin.AdminMainActivity
 import com.example.auraplate.ui.auth.LoginActivity
+import com.example.auraplate.ui.dialog.CloudSyncDialog
 import com.example.auraplate.ui.goal.GoalEvaluationActivity
 import com.example.auraplate.ui.goal.GoalSettingActivity
 import com.example.auraplate.ui.goal.WeightProgressActivity
@@ -48,6 +51,16 @@ class ProfileFragment : Fragment() {
             val bmi = BmiCalculator.calculateBmi(user.currentWeightKg, user.heightCm)
             "🎯 BMI ${String.format(java.util.Locale.US, "%.1f", bmi)}"
         } else "🎯 BMI --"
+
+        binding.btnOpenAdminPanel.visibility = if (preferences.isAdmin()) View.VISIBLE else View.GONE
+
+        val ctx = requireContext()
+        binding.tvProfileCloudSyncSub.text = if (CloudSyncConfig.isConfigured(ctx)) {
+            val lastTime = CloudSyncConfig.formatLastSyncTime(CloudSyncConfig.getLastSyncTime(ctx))
+            "Đã kết nối Firebase · Đồng bộ: $lastTime"
+        } else {
+            "Chưa cấu hình · Chạm để đồng bộ giữa nhiều máy"
+        }
     }
 
     private fun setupListeners() {
@@ -70,6 +83,17 @@ class ProfileFragment : Fragment() {
 
         binding.btnMenuGoalEvaluation.setOnClickListener {
             val intent = Intent(requireContext(), GoalEvaluationActivity::class.java)
+            startActivity(intent)
+        }
+
+        binding.btnMenuCloudSync.setOnClickListener {
+            CloudSyncDialog.show(requireContext()) {
+                loadUserData()
+            }
+        }
+
+        binding.btnOpenAdminPanel.setOnClickListener {
+            val intent = Intent(requireContext(), AdminMainActivity::class.java)
             startActivity(intent)
         }
 

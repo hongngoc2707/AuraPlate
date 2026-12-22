@@ -26,6 +26,20 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:tint="@color/primary_green" />
+    <!-- Nút Đồng bộ đám mây Firebase góc trên phải -->
+    <ImageButton
+        android:id="@+id/btnLoginCloudSync"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/bg_circle_button"
+        android:backgroundTint="#E6F4EC"
+        android:contentDescription="Cấu hình đồng bộ đám mây Firebase"
+        android:padding="9dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_cloud_sync"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@color/primary_green" />
     <!-- Logo AuraPlate -->
     <ImageView
         android:id="@+id/tvLogoEmoji"
@@ -191,9 +205,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
-        android:layout_marginBottom="16dp"
         android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/btnSkipDemo">
@@ -212,5 +224,22 @@
           android:textSize="13.5sp"
           android:textStyle="bold" />
     </LinearLayout>
+    <!-- Admin Login Shortcut -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnAdminQuickFill"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="14dp"
+        android:text="🛡️ Đăng nhập tài khoản Quản trị"
+        android:textAllCaps="false"
+        android:textColor="@color/primary_green_dark"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/layoutRegisterLink" />
   </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

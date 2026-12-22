@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.example.auraplate.MainActivity
 import com.example.auraplate.data.local.AppPreferences
 import com.example.auraplate.databinding.ActivitySplashBinding
+import com.example.auraplate.ui.admin.AdminMainActivity
 import com.example.auraplate.ui.auth.LoginActivity
 import com.example.auraplate.utils.applySystemBars
 
@@ -18,8 +19,11 @@ class SplashActivity : AppCompatActivity() {
         // Figma 01: the CTA starts the journey. Do not auto-skip this screen.
         binding.btnStartJourney.setOnClickListener {
             val prefs = AppPreferences(this)
-            val canEnterApp = prefs.isLoggedIn && prefs.hasRegisteredAccount() && prefs.hasSavedProfile()
-            val target = if (canEnterApp) MainActivity::class.java else LoginActivity::class.java
+            val target = when {
+                prefs.isLoggedIn && !prefs.isCurrentUserLocked() && prefs.isAdmin() -> AdminMainActivity::class.java
+                prefs.isLoggedIn && !prefs.isCurrentUserLocked() && prefs.hasRegisteredAccount() && prefs.hasSavedProfile() -> MainActivity::class.java
+                else -> LoginActivity::class.java
+            }
             startActivity(Intent(this, target))
             finish()
         }
