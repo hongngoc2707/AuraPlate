@@ -46,7 +46,7 @@
         android:background="@drawable/bg_search_pill"
         android:drawableEnd="@drawable/ic_search_food"
         android:drawablePadding="8dp"
-        android:hint="Nhập tên món ăn"
+        android:hint="Nhập tên món hoặc nhóm thực phẩm"
         android:inputType="text"
         android:paddingHorizontal="16dp"
         android:singleLine="true"

@@ -71,18 +71,13 @@ object LinhDataStore {
         } else {
             dao.getByCategory(category)
         }
-        val normalizedQuery = AuraPlateDatabase.normalizeSearch(query)
-        val filtered = if (normalizedQuery.isEmpty()) {
-            base
-        } else {
-            base.filter { entity ->
-                AuraPlateDatabase.normalizeSearch(entity.name).contains(normalizedQuery) ||
-                    AuraPlateDatabase.normalizeSearch(entity.category).contains(normalizedQuery)
-            }
+        val keywords= AuraPlateDatabase.normalizeSearch(query).split(Regex("\\s+")).filter{it.isNotBlank()}
+        return base.filter { food ->
+            val name = AuraPlateDatabase.normalizeSearch(food.name)
+            val group = AuraPlateDatabase.normalizeSearch(food.category)
+            keywords.all { keyword -> name.contains(keyword) || group.contains(keyword) }
+        }.map{it.toLinhFood()}
         }
-        return filtered.map { it.toLinhFood() }
-    }
-
     fun foodById(context: Context, id: String): LinhFood? =
         AuraPlateDatabase.getInstance(context).foodDao().getById(id)?.toLinhFood()
             ?: foodById(id)
