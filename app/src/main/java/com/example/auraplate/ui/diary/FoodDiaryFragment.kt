@@ -16,7 +16,10 @@ import com.example.auraplate.ui.linh.LinhDataStore
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-
+import android.content.Context
+import androidx.appcompat.app.AlertDialog
+import com.example.auraplate.data.local.AppPreferences
+import com.example.auraplate.data.local.room.AuraPlateDatabase
 /**
  * Màn hình 07: Nhật ký ăn uống.
  * Đọc nhật ký bữa ăn và kế hoạch dự tính calo hằng ngày từ Room Database.
@@ -152,19 +155,11 @@ class FoodDiaryFragment : Fragment() {
             LinhDataStore.SNACK to R.id.diarySnackInfo
         )
 
-        mealRows.forEach { (type, textId) ->
-            val items = meals.filter { it.mealType == type }
-            val info = if (items.isEmpty()) {
-                "Chưa ghi nhận món"
-            } else {
-                val quantity = items.sumOf { it.quantity }
-                val kcal = items.sumOf { it.kcal }
-                val foodNames = items.joinToString(", ") { it.name }
-                "$quantity khẩu phần · $kcal kcal\n$foodNames"
-            }
-            root.findViewById<TextView>(textId).text = info
-        }
-
+        val prefs = ctx.getSharedPreferences(
+            "meal_status", Context.MODE_PRIVATE
+        )
+        val email = AppPreferences (ctx).activeUserEmail()
+        val logs = AuraPlateDatabase.getInstance(ctx).mealLogDao().getByUserAndDate(email, dayKey)
         val recordedMealTypes = meals.map { it.mealType }.distinct().size
         val tip = when {
             meals.isEmpty() ->
